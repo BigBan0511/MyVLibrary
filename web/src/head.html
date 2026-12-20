@@ -1,5 +1,5 @@
 <title>MyVLibrary</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23171513'/%3E%3Crect x='7' y='7' width='4' height='15' rx='1' fill='%23ffb547'/%3E%3Crect x='12.5' y='9' width='4' height='13' rx='1' fill='%23e9e2d4'/%3E%3Crect x='18' y='6' width='4' height='16' rx='1' fill='%237aa2f7'/%3E%3Crect x='5' y='23' width='22' height='3' rx='1' fill='%238a5a3a'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23121110'/%3E%3Cg transform='translate(16 26)'%3E%3Cg transform='rotate(-18)'%3E%3Crect x='-6' y='-20' width='6' height='20' rx='1.2' fill='%23f4ecdf'/%3E%3C/g%3E%3Cg transform='rotate(18)'%3E%3Crect x='0' y='-20' width='6' height='20' rx='1.2' fill='%23ffb547'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E">
 <meta name="claude:viewport-fit-sides" content="cover">
 <!--FONTS-->
 <style>
@@ -320,6 +320,46 @@ button,select,input,textarea{font:inherit;color:inherit}
 .info-bar{cursor:grab}
 .info-bar:active{cursor:grabbing}
 .demo-only{display:none}
+.pn-row{display:none}
+.is-pn .pn-row{display:grid}
+/* pictures from the internet (46-lookup.js): the database's games on the left, their pictures by kind on the right */
+.lb-card{width:min(1040px,100%)}
+.lb-q{display:flex;gap:6px;flex:1 1 260px;max-width:420px}
+.lb-q input{flex:1;min-width:0;height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--panel-line);background:rgba(0,0,0,.3);color:var(--ink);font:500 14px var(--f-body)}
+.lb-q input:focus-visible{outline:2px solid var(--amber);outline-offset:1px}
+.lb-body{display:grid;grid-template-columns:240px minmax(0,1fr);gap:14px;min-height:min(58vh,520px);max-height:min(66vh,640px)}
+.lb-hits{display:grid;align-content:start;gap:6px;overflow:auto;padding-right:2px}
+.lb-hit{position:relative;display:grid;gap:2px;text-align:left;padding:9px 11px;border-radius:10px;border:1px solid var(--panel-line);background:rgba(255,255,255,.04);color:var(--ink);font:inherit;cursor:pointer}
+.lb-hit b{font-weight:600;font-size:13px;line-height:1.25}
+.lb-hit span{font-size:11px;color:var(--ink-dim)}
+.lb-hit:hover{background:rgba(255,255,255,.08)}
+.lb-hit.sel{border-color:var(--amber);background:rgba(255,190,90,.1)}
+.lb-sure{justify-self:start;margin-top:4px;padding:1px 7px;border-radius:99px;background:var(--amber);color:var(--night);font:700 10px var(--f-mono);font-style:normal;letter-spacing:.04em;text-transform:uppercase}
+.lb-pics{overflow:auto;display:grid;align-content:start;gap:14px;padding-right:4px}
+.lb-group h4{margin:0 0 7px;font:600 13px var(--f-body);color:var(--ink)}
+.lb-group h4 span{font-weight:500;color:var(--ink-dim)}
+.lb-row{display:flex;gap:10px;flex-wrap:wrap}
+.lb-pic{position:relative;display:grid;gap:5px;justify-items:center;width:132px;padding:6px;border-radius:10px;border:1px solid var(--panel-line);background:rgba(0,0,0,.25);color:var(--ink-dim);font:500 11px var(--f-body);cursor:pointer}
+.lb-pic img{display:block;width:118px;height:150px;object-fit:contain;background:#0c0b0a repeating-conic-gradient(#171513 0 25%,#0f0e0c 0 50%) 0 0/14px 14px;border-radius:6px}
+.lb-pic.k-spine img{width:60px}
+.lb-pic.k-full{width:236px}.lb-pic.k-full img{width:222px}
+.lb-pic.k-disc img{height:118px;width:118px;border-radius:50%}
+.lb-pic span{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lb-pic:hover{border-color:var(--ink-dim);color:var(--ink)}
+.lb-pic.going{opacity:.55;cursor:progress}
+.lb-pic.done{border-color:var(--amber);color:var(--ink)}
+.lb-pic i{position:absolute;top:8px;right:8px;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--amber);color:var(--night);font:800 13px var(--f-body);font-style:normal}
+.lb-wait{grid-column:1/-1;display:grid;align-content:center;justify-items:center;gap:12px;text-align:center;color:var(--ink-dim);padding:20px}
+.lb-wait p{margin:0;max-width:52ch;line-height:1.5}
+.lb-wait b{color:var(--ink)}
+.lb-bar{width:min(360px,80%);height:6px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden}
+.lb-bar i{display:block;height:100%;background:var(--amber);transition:width .3s}
+.lb-none{margin:0;color:var(--ink-dim)}
+.lb-note{max-width:70ch}
+.lb-acts{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+.lb-acts .pbtn{height:32px;padding:0 14px;font-size:13px}
+.pbtn.ghost{background:transparent}
+@media (max-width:760px){.lb-body{grid-template-columns:1fr;max-height:none}.lb-hits{grid-auto-flow:column;grid-auto-columns:minmax(200px,1fr);overflow-x:auto}}
 .is-demo .demo-only{display:grid}
 .seg button{min-width:0;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .story p{margin:0 0 .7em}
@@ -441,6 +481,7 @@ button,select,input,textarea{font:inherit;color:inherit}
 @keyframes blink{50%{opacity:.25}}
 
 /* ---------- tooltip + toast ---------- */
+/* (the film grain is the room's: over the covers it would only dull them) */
 #tip{position:fixed;z-index:6;left:0;top:0;pointer-events:none;background:var(--panel);border:1px solid var(--panel-line);padding:7px 11px 8px;border-radius:7px;transform:translate(-50%,calc(-100% - 14px));white-space:nowrap}
 #tip b{display:block;font:800 19px/1 var(--f-display);text-transform:uppercase;letter-spacing:.03em}
 #tip span{display:block;font:600 12px var(--f-mono);color:var(--ink-dim);margin-top:4px}
@@ -542,7 +583,7 @@ button,select,input,textarea{font:inherit;color:inherit}
 .cut{font:700 .62em var(--f-mono);letter-spacing:.12em;color:#9a917f;text-transform:uppercase}
 .barcode{height:3.2em;width:auto;max-width:60%;image-rendering:pixelated}
 /* narrower still, the shelves get a row of their own under the buttons (they used to be squeezed out of sight) */
-@media (max-width:1180px){
+@media (max-width:1440px){
   .tools{flex-wrap:wrap;row-gap:4px}
   .pills{order:9;flex:1 1 100%}
   .pills>:first-child{margin-left:auto}
@@ -552,7 +593,7 @@ button,select,input,textarea{font:inherit;color:inherit}
   .field input{width:84px;transition:width .15s}
   .field input:focus,.field input:not(:placeholder-shown){width:130px}
 }
-@media (max-width:960px) and (min-width:761px){.filter-btn span{display:none}.field input{width:64px}.field input:focus,.field input:not(:placeholder-shown){width:110px}}
+@media (max-width:1110px) and (min-width:761px){.filter-btn span{display:none}.field input{width:48px}.field input:focus,.field input:not(:placeholder-shown){width:110px}}
 @media (max-width:760px),(max-height:560px){
   .hud-top{flex-wrap:wrap}
   .brand b{font-size:22px}
@@ -578,6 +619,304 @@ button,select,input,textarea{font:inherit;color:inherit}
   .slide-out{animation-duration:.01s}
   #load .mark{animation:none}
 }
+
+/* =====================================================================
+   DIRECTION A: the top bar, the shelf tabs, the spine card and the bar of keys
+   ===================================================================== */
+.hud-top{flex-wrap:wrap;align-items:center;gap:12px 12px;padding-top:calc(env(safe-area-inset-top,0px) + 12px);background:linear-gradient(to bottom,rgba(18,17,16,.92),rgba(18,17,16,.55) 62%,rgba(18,17,16,0))}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.brand-mark{width:34px;height:34px;flex:none}
+.brand-txt{display:grid;gap:4px;min-width:0}
+.brand b.wordmark{font:800 27px/1 var(--f-display);letter-spacing:.01em;color:var(--ink);white-space:nowrap}
+.brand b.wordmark i{font-style:normal;color:var(--amber)}
+.brand #brandCount{font:500 11px/1 var(--f-mono);letter-spacing:.04em;text-transform:uppercase;color:var(--ink-dim);white-space:nowrap}
+.sysbar{gap:2px;padding:3px;border-radius:12px;background:rgba(18,17,16,.72);box-shadow:inset 0 0 0 1px rgba(244,236,223,.14)}
+.sys-nav{width:34px;height:38px;border:0;border-radius:9px;background:transparent;color:var(--ink)}
+.sys-nav:hover:not(:disabled){background:rgba(244,236,223,.08);color:var(--ink)}
+.sysname{min-width:140px;padding:0 6px;border:0;background:transparent;gap:3px}
+.views{display:flex;align-items:center;gap:2px;flex:none;padding:3px;border-radius:12px;background:rgba(18,17,16,.72);box-shadow:inset 0 0 0 1px rgba(244,236,223,.14)}
+.view-btn{height:38px;padding:0 13px;border:0;border-radius:9px;background:transparent;color:var(--ink);display:inline-flex;align-items:center;gap:8px;font:600 14px var(--f-body);cursor:pointer;white-space:nowrap}
+.view-btn svg{width:18px;height:18px;flex:none}
+.view-btn:hover:not(:disabled){background:rgba(244,236,223,.08)}
+.view-btn[aria-pressed="true"]{background:var(--ink);color:var(--night);font-weight:700}
+.view-btn:disabled{opacity:.4;cursor:default}
+.views .view-btn span{display:inline!important}
+.tools{flex:1 1 auto;gap:8px}
+.tools .icon-btn,.tools .field{height:42px;border:0;border-radius:11px;background:rgba(18,17,16,.72);box-shadow:inset 0 0 0 1px rgba(244,236,223,.14);color:var(--ink);font:600 14px var(--f-body);padding:0 14px}
+.tools .icon-btn:hover{box-shadow:inset 0 0 0 1px rgba(244,236,223,.36)}
+.tools .icon-btn[aria-expanded="true"],.tools .rl-btn[aria-pressed="true"]{background:var(--ink);color:var(--night);box-shadow:none}
+.tools .rl-btn span{display:inline}
+.set-btn{display:inline-flex;align-items:center;gap:8px}
+.tools .icon-btn svg{width:17px;height:17px;flex:none;opacity:1}
+.tools .field{padding:0 10px 0 12px;gap:8px}
+.tools .field svg{width:16px;height:16px}
+.tools .field input{font:500 14px var(--f-body);width:150px}
+.tools .field:focus-within{box-shadow:inset 0 0 0 1.5px var(--amber)}
+.field-key{font:700 11px/1 var(--f-mono);color:var(--ink-dim);border-radius:5px;padding:4px 6px;box-shadow:inset 0 0 0 1px rgba(244,236,223,.25)}
+.field:focus-within .field-key,.field input:not(:placeholder-shown)~.field-key{display:none}
+.tools .filter-btn.on{box-shadow:inset 0 0 0 1.5px var(--amber);color:var(--amber)}
+.tools .filter-btn.on[aria-expanded="true"]{color:var(--night)}
+.shelfrow{flex:1 1 100%;order:10;display:flex;align-items:flex-end;gap:18px;min-width:0;padding-left:4px}
+.shelfrow .pills{order:0;flex:0 1 auto;gap:20px;padding:2px 2px 0;min-width:0}
+.shelfrow .pills>:first-child{margin-left:0}
+.pill-btn{height:auto;padding:0 0 7px;border:0;border-radius:0;background:transparent;color:#d9cfc2;font:600 14px var(--f-body);gap:6px;align-items:baseline;backdrop-filter:none;-webkit-backdrop-filter:none}
+.pill-btn span{font:500 11px var(--f-mono);color:var(--ink-dim)}
+.pill-btn:hover{color:var(--ink);border:0}
+.pill-btn.on{background:transparent;color:var(--ink);font-weight:700;box-shadow:inset 0 -2px 0 var(--amber)}
+.pill-btn.on span{color:var(--amber)}
+.sort-btn{margin-left:auto;margin-bottom:4px;flex:none;height:30px;padding:0 10px;border:0;border-radius:8px;background:rgba(18,17,16,.55);box-shadow:inset 0 0 0 1px rgba(244,236,223,.2);color:var(--ink);display:inline-flex;align-items:center;gap:6px;font:600 13px var(--f-body);cursor:pointer;transition:opacity .25s}
+.sort-btn span{color:var(--ink-dim);font-weight:500}
+.sort-btn svg{width:14px;height:14px;color:var(--ink-dim)}
+.sort-btn:hover{box-shadow:inset 0 0 0 1px rgba(244,236,223,.4)}
+.sort-btn[aria-expanded="true"]{background:var(--ink);color:var(--night)}
+.sort-btn:disabled{opacity:.4;cursor:default}
+.pills{transition:opacity .25s}
+.pills.away,.pills.away~.sort-btn{opacity:0;pointer-events:none}
+.rl-on .sort-btn{display:none}
+.sort-pop{width:200px}
+.sort-pop button{padding-right:10px}
+#tip{padding:10px 13px 11px;border:0;border-radius:12px;background:rgba(18,17,16,.94);box-shadow:inset 0 0 0 1px rgba(244,236,223,.16),0 12px 30px rgba(0,0,0,.45);min-width:150px}
+#tip em{display:block;font:700 10px/1 var(--f-mono);font-style:normal;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-dim);margin-bottom:6px}
+#tip em:empty{display:none}
+#tip b{font:800 24px/1 var(--f-display);letter-spacing:.02em}
+#tip span{display:flex;align-items:center;gap:6px;font:500 13px var(--f-body);color:#d9cfc2;margin-top:6px}
+.tip-dot{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
+.prompts{background:none;padding-top:0}
+.pbar{pointer-events:auto;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px 10px;max-width:100%;padding:5px 8px;border-radius:14px;background:rgba(18,17,16,.88);box-shadow:inset 0 0 0 1px rgba(244,236,223,.12),0 10px 30px rgba(0,0,0,.35)}
+.pbar .pbtn{height:34px;padding:0 9px 0 5px;border:0;border-radius:9px;background:transparent;font:600 13.5px var(--f-body);gap:8px}
+.pbar .pbtn:hover{background:rgba(244,236,223,.08);transform:none}
+.pbar .pbtn kbd{height:22px;min-width:22px;padding:0 6px;border-radius:5px;font-size:11px}
+.pbar .hint{padding:4px 6px;border:0;border-radius:0;background:transparent;color:var(--ink);font:500 13.5px var(--f-body)}
+.pbar .hint kbd{background:var(--ink);color:var(--night);border:0;border-radius:5px;padding:2px 6px;margin:0 1px}
+.pbar .hint.tear{border:0}
+.pbar .pager{gap:2px;padding-right:8px;margin-right:2px;box-shadow:1px 0 0 rgba(244,236,223,.14)}
+.pbar .pbtn.icon{padding:0 10px;font-size:20px}
+.pbar .pbtn.next{padding:0 10px}
+@media (max-width:1600px){.tools .rl-btn span{display:none}.tools .rl-btn{padding:0 12px}}
+@media (max-width:1440px){
+  .hud-top{gap:10px}
+  .tools .field input{width:96px}
+  .tools .field input:focus,.tools .field input:not(:placeholder-shown){width:150px}
+  .shelfrow .pills>:first-child{margin-left:0}
+}
+@media (max-width:1280px){.set-btn span,.tools .filter-btn:not(.on) span{display:none}.set-btn,.tools .filter-btn{padding:0 12px}.field-key{display:none}}
+@media (max-width:1100px){.views .view-btn span{display:none!important}.view-btn{padding:0 11px}.brand b.wordmark{font-size:23px}}
+@media (max-width:760px),(max-height:560px){.brand-mark{width:28px;height:28px}.tools .field input{width:84px}.shelfrow .pills{gap:14px}}
+
+/* ---------- direction A: the game card ---------- */
+.info{left:auto;right:max(16px,env(safe-area-inset-right,0px));width:min(400px,calc(100vw - 32px));max-height:calc(100vh - var(--hud-h,72px) - 96px);padding:16px 20px 20px;border:0;border-radius:18px;background:rgba(18,17,16,.93);box-shadow:inset 0 0 0 1px rgba(244,236,223,.12),0 20px 50px rgba(0,0,0,.45)}
+.info-tab{left:auto;right:max(16px,env(safe-area-inset-right,0px))}
+.info .info-bar{margin:-6px -8px 4px 0}
+.info .eyebrow{font:700 10px/1.4 var(--f-mono);letter-spacing:.12em}
+.info h2{margin:4px 0 0;font-size:42px;line-height:.92}
+.ic-meta{margin:6px 0 0;font-size:14px;color:#d9cfc2}
+.ic-status{position:relative;display:inline-flex;align-items:center;gap:8px;height:32px;margin-top:12px;padding:0 8px 0 12px;border-radius:8px;background:rgba(244,236,223,.08)}
+.ic-status select{appearance:none;-webkit-appearance:none;border:0;background:transparent;color:var(--ink);font:600 13px var(--f-body);padding:0 18px 0 0;margin-right:-18px;cursor:pointer;outline-offset:4px}
+.ic-status select option{background:#1b1917;color:var(--ink)}
+.ic-status svg{width:14px;height:14px;color:var(--ink-dim);pointer-events:none}
+.ic-acts{display:grid;grid-template-columns:1.35fr 1fr;gap:10px;margin-top:16px}
+.ic-play,.ic-open{height:52px;border:0;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:9px;cursor:pointer;white-space:nowrap}
+.ic-play{background:var(--amber);color:var(--night);font:800 17px var(--f-body)}
+.ic-play svg{width:18px;height:18px}
+.ic-play:hover{filter:brightness(1.07)}
+.ic-open{background:transparent;box-shadow:inset 0 0 0 1px rgba(244,236,223,.3);color:var(--ink);font:700 14.5px var(--f-body)}
+.ic-open:hover{box-shadow:inset 0 0 0 1px rgba(244,236,223,.6)}
+.ic-play kbd,.ic-open kbd{font:700 10px/1 var(--f-mono);border-radius:5px;padding:3px 5px;box-shadow:inset 0 0 0 1px currentColor;opacity:.7}
+.ic-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.ic-stats>div{display:flex;flex-direction:column;gap:5px;min-width:0;padding:11px 12px;border-radius:12px;background:rgba(244,236,223,.05)}
+.ic-stats b{font:800 23px/1 var(--f-display);text-transform:uppercase;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ic-stats b i{font-style:normal;color:#8a8178}
+.ic-stats span{font-size:12px;color:var(--ink-dim)}
+.ic-stats .ic-bar{display:block;height:4px;border-radius:4px;background:rgba(244,236,223,.12)}
+.ic-bar i{display:block;height:4px;border-radius:4px;background:var(--amber)}
+.ic-desc{display:grid;gap:6px;margin-top:14px}
+.ic-desc p{margin:0;font-size:14px;line-height:1.5;color:var(--ink-dim)}
+.ic-desc .lead{font-size:15px;color:var(--ink)}
+.ic-desc .more{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.ic-desc.open .more{display:block}
+.ic-desc button{justify-self:start;padding:0;border:0;background:transparent;color:var(--amber);font:600 13px var(--f-body);cursor:pointer}
+.ic-box{display:grid;gap:10px;margin-top:16px;padding-top:14px;box-shadow:0 -1px 0 rgba(244,236,223,.1)}
+.ic-box-h{display:flex;align-items:center;gap:8px}
+.ic-box-h h3{margin:0;font:700 14px var(--f-body)}
+.ic-box-h span{font:500 11px var(--f-mono);color:var(--ink-dim)}
+.ic-box-h button{margin-left:auto;height:30px;padding:0 10px;border:0;border-radius:8px;background:transparent;box-shadow:inset 0 0 0 1px rgba(255,181,71,.5);color:var(--amber);display:inline-flex;align-items:center;gap:6px;font:600 12.5px var(--f-body);cursor:pointer}
+.ic-box-h button svg{width:15px;height:15px}
+.ic-box-h button:hover{background:rgba(255,181,71,.1)}
+.ic-tiles{display:grid;grid-template-columns:repeat(var(--n,5),minmax(0,1fr));gap:8px}
+.ic-tile-wrap{position:relative;min-width:0}
+.ic-tile{width:100%;padding:0;border:0;background:transparent;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:6px;font:500 11.5px var(--f-body);cursor:pointer;min-width:0}
+.ic-tile .pic{width:100%;height:72px;border-radius:6px;background:rgba(244,236,223,.05) center/cover no-repeat;box-shadow:inset 0 0 0 1px rgba(244,236,223,.16);display:grid;place-items:center}
+.ic-tile.miss{color:var(--ink-dim)}
+.ic-tile.miss .pic{background:transparent;box-shadow:none;border:1.5px dashed rgba(244,236,223,.32);box-sizing:border-box;font-size:20px;color:var(--ink-dim)}
+.ic-tile:hover .pic,.ic-tile:focus-visible .pic{box-shadow:inset 0 0 0 2px var(--amber)}
+.ic-tile-wrap .x{position:absolute;top:-6px;right:-4px;width:22px;height:22px;border:0;border-radius:50%;background:#2b2724;box-shadow:0 0 0 2px rgba(18,17,16,.9);color:var(--ink);font-size:14px;line-height:1;display:none;place-items:center;cursor:pointer}
+.ic-tile-wrap:hover .x,.ic-tile-wrap .x:focus-visible{display:grid}
+.ic-links{display:flex;flex-wrap:wrap;gap:6px 14px}
+.ic-links button{padding:0;border:0;background:transparent;color:var(--ink-dim);font:600 12.5px var(--f-body);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.ic-links button:hover{color:var(--ink)}
+.ic-edit{width:100%;min-height:54px;margin-top:14px;padding:9px 14px;border:0;border-radius:12px;background:rgba(244,236,223,.05);color:var(--ink);display:flex;align-items:center;gap:12px;text-align:left;cursor:pointer}
+.ic-edit:hover{background:rgba(244,236,223,.09)}
+.ic-edit span{flex:1;min-width:0}
+.ic-edit b{display:block;font:700 14px var(--f-body)}
+.ic-edit small{display:block;margin-top:2px;font-size:12px;color:var(--ink-dim)}
+.ic-edit svg{width:17px;height:17px;flex:none;color:var(--ink-dim);transition:transform .2s}
+.ic-edit[aria-expanded="true"] .chev{transform:rotate(90deg)}
+.ic-edit-body{display:grid;gap:4px;margin-top:10px}
+@media (max-width:760px),(max-height:560px){.info h2{font-size:28px}.ic-desc,.ic-box{display:none}.info.open .ic-box{display:grid}.ic-play,.ic-open{height:44px}.ic-stats b{font-size:19px}}
+
+/* ---------- direction A: settings as a panel with sections ---------- */
+#settings{top:50%;left:50%;right:auto;transform:translate(-50%,-50%);width:min(1000px,calc(100vw - 32px));height:min(680px,calc(100vh - 32px));max-height:none;padding:0;display:flex;gap:0;overflow:hidden;border:0;border-radius:20px;background:#171513;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:inset 0 0 0 1px rgba(244,236,223,.12),0 30px 80px rgba(0,0,0,.55),0 0 0 100vmax rgba(8,7,6,.55)}
+.set-nav{flex:none;width:236px;box-sizing:border-box;padding:20px 12px;background:#121110;display:flex;flex-direction:column;gap:4px;overflow:auto}
+.set-brand{display:flex;align-items:center;gap:10px;padding:0 8px 14px}
+.set-brand svg{width:26px;height:26px;flex:none}
+.set-brand b{font:800 24px/1 var(--f-display);letter-spacing:.02em;text-transform:uppercase}
+.set-find{display:flex;align-items:center;gap:8px;height:38px;margin-bottom:10px;padding:0 10px;border-radius:10px;background:rgba(244,236,223,.06)}
+.set-find svg{width:15px;height:15px;flex:none;color:var(--ink-dim)}
+.set-find input{flex:1;min-width:0;border:0;outline:none;background:transparent;font:500 13px var(--f-body)}
+.set-find:focus-within{box-shadow:inset 0 0 0 1.5px var(--amber)}
+#settings .set-tabs{display:flex;flex-direction:column;gap:2px;border:0;padding:0}
+#settings .set-tabs button{flex:none;height:42px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:var(--ink);display:flex;align-items:center;gap:10px;font:600 14px var(--f-body);text-align:left;cursor:pointer}
+#settings .set-tabs button svg{width:18px;height:18px;flex:none;color:var(--ink-dim)}
+#settings .set-tabs button:hover{background:rgba(244,236,223,.05)}
+#settings .set-tabs button[aria-selected="true"]{background:rgba(255,181,71,.14);color:var(--amber);font-weight:700}
+#settings .set-tabs button[aria-selected="true"] svg{color:var(--amber)}
+.set-main{flex:1;min-width:0;overflow:auto;padding:24px 30px 20px;display:flex;flex-direction:column}
+.set-head{display:flex;align-items:flex-start;gap:12px;padding-bottom:12px}
+.set-head>div{flex:1;min-width:0}
+.set-head h2{margin:0;font:800 34px/1 var(--f-display);letter-spacing:.02em;text-transform:uppercase}
+.set-head p{margin:5px 0 0;font-size:14px;color:var(--ink-dim)}
+.set-head p:empty{display:none}
+.set-close{flex:none;height:36px;padding:0 10px 0 12px;border:0;border-radius:10px;background:rgba(244,236,223,.06);color:var(--ink);display:inline-flex;align-items:center;gap:8px;font:600 13px var(--f-body);cursor:pointer}
+.set-close:hover{background:rgba(244,236,223,.1)}
+.set-close kbd{font:700 10px/1 var(--f-mono);color:var(--ink-dim);border-radius:5px;padding:3px 5px;box-shadow:inset 0 0 0 1px rgba(244,236,223,.25)}
+#settings .set-row{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:24px;row-gap:4px;align-items:center;padding:15px 0;border-top:1px solid rgba(244,236,223,.08)}
+#settings .set-row>span{grid-column:1;font:700 15px var(--f-body);letter-spacing:0;text-transform:none;color:var(--ink)}
+#settings .set-row>.seg,#settings .set-row>input.vol{grid-column:2;grid-row:1 / span 2;justify-self:end}
+#settings .set-row>.set-note{grid-column:1;font-size:13px}
+#settings .set-row.wide{grid-template-columns:minmax(0,1fr)}
+#settings .set-row.wide>*{grid-column:1;grid-row:auto;justify-self:stretch}
+#settings .set-row.wide>.seg{justify-self:start}
+#settings .set-row>input.vol{width:220px}
+#settings .seg{border:0;border-radius:10px;background:rgba(244,236,223,.06);padding:3px;gap:2px;overflow:visible}
+#settings .seg button{flex:none;height:34px;padding:0 12px;border:0;border-radius:8px;font:600 13px var(--f-body);color:var(--ink)}
+#settings .seg button:hover{background:rgba(244,236,223,.06)}
+#settings .seg button[aria-pressed="true"]{background:var(--ink);color:var(--night);font-weight:700}
+#settings p.set-foot{margin-top:6px;padding-top:12px;border-top:1px solid rgba(244,236,223,.08)}
+.set-none{margin:24px 0 0;font-size:14px;color:var(--ink-dim)}
+#settings .set-ver{margin-top:auto;padding-top:16px;text-align:left}
+@media (max-width:860px){
+  #settings{flex-direction:column;height:calc(100vh - 32px)}
+  .set-nav{width:auto;flex-direction:row;align-items:center;padding:10px;overflow-x:auto}
+  .set-brand,.set-find{display:none}
+  #settings .set-tabs{flex-direction:row}
+  #settings .set-tabs button{height:36px}
+  .set-main{padding:16px}
+  #settings .set-row{grid-template-columns:minmax(0,1fr)}
+  #settings .set-row>*{grid-column:1!important;grid-row:auto!important;justify-self:start!important}
+}
+
+/* ---------- direction A: pictures from the internet ---------- */
+.lbx{width:min(1080px,100%);height:min(680px,100%);padding:0;gap:0;border:0;border-radius:20px;background:#171513;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:inset 0 0 0 1px rgba(244,236,223,.12),0 30px 80px rgba(0,0,0,.55);overflow:hidden}
+.lbx-head{display:flex;align-items:center;gap:12px 14px;flex-wrap:wrap;padding:18px 22px;box-shadow:0 1px 0 rgba(244,236,223,.08)}
+.lbx-head>svg{width:22px;height:22px;flex:none;color:var(--amber)}
+.lbx-title{flex:1 1 220px;min-width:0;display:grid;gap:3px}
+.lbx-title h3{margin:0;font:800 28px/1 var(--f-display);letter-spacing:.02em;text-transform:uppercase;color:var(--ink)}
+.lbx-title span{font-size:13px;color:var(--ink-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lbx .seg.lbx-reg{border:0;border-radius:10px;background:rgba(244,236,223,.06);padding:3px;gap:2px;overflow:visible}
+.lbx .seg.lbx-reg button{flex:none;height:32px;padding:0 11px;border:0;border-radius:8px;font:600 13px var(--f-body)}
+.lbx .seg.lbx-reg button[aria-pressed="true"]{background:var(--ink);color:var(--night);font-weight:700}
+.lbx-src{display:grid;grid-template-columns:1fr 1fr;gap:4px;flex:none}
+.lbx-src button{display:grid;gap:2px;justify-items:start;text-align:left;padding:8px 10px;border:0;border-radius:10px;background:rgba(244,236,223,.04);color:var(--ink);cursor:pointer;min-width:0}
+.lbx-src button b{font:700 13px var(--f-body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.lbx-src button span{font:600 9.5px var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.lbx-src button:hover{background:rgba(244,236,223,.08)}
+.lbx-src button[aria-selected="true"]{background:rgba(255,181,71,.12);box-shadow:inset 0 0 0 1px rgba(255,181,71,.5)}
+.lbx-src button[aria-selected="true"] span{color:var(--amber)}
+.lbx-src button:focus-visible{outline:2px solid var(--amber);outline-offset:1px}
+.lbx .lbx-reg[hidden]{display:none}
+.lb-keyf{display:flex;gap:6px;width:min(420px,100%)}
+.lb-keyf input{flex:1;min-width:0;height:38px;padding:0 12px;border-radius:10px;border:0;background:rgba(244,236,223,.06);box-shadow:inset 0 0 0 1px rgba(244,236,223,.14);color:var(--ink);font:500 14px var(--f-mono)}
+.lb-keyf input:focus-visible{outline:none;box-shadow:inset 0 0 0 1.5px var(--amber)}
+.lb-keyf .gact{height:38px}
+.lb-wait p.lb-keyn{font-size:12px;color:#8a8178}
+.lbx .lb-pic.broken{display:none}
+.key-field input{width:220px;font-family:var(--f-mono);font-weight:500}
+.lbx-x{width:36px;height:36px;border:0;border-radius:10px;background:rgba(244,236,223,.06);color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.lbx-x svg{width:16px;height:16px}
+.lbx-x:hover{background:rgba(244,236,223,.12)}
+.lbx-body{display:flex;flex-wrap:wrap;min-height:0;overflow:hidden}
+/* (no taller than the window: a long list of pictures scrolls, and the button under the one picked stays in sight) */
+.lbx-left,.lbx-right{max-height:100%}
+.lbx-left{flex:1 1 260px;max-width:310px;box-sizing:border-box;padding:16px 16px 16px 22px;display:flex;flex-direction:column;gap:12px;box-shadow:1px 0 0 rgba(244,236,223,.08);min-height:0}
+.lbx .lb-q{display:flex;align-items:center;gap:6px;height:40px;padding:0 4px 0 12px;border-radius:10px;background:rgba(244,236,223,.06);max-width:none;flex:none}
+.lbx .lb-q svg{width:15px;height:15px;flex:none;color:var(--ink-dim)}
+.lbx .lb-q input{height:32px;border:0;background:transparent;padding:0 4px;font:500 14px var(--f-body)}
+.lbx .lb-q:focus-within{box-shadow:inset 0 0 0 1.5px var(--amber)}
+.lbx .lb-q .gact{height:32px}
+.lbx-hits{flex:1;min-height:0;overflow:auto;display:grid;align-content:start;gap:4px}
+.lbx-n{font:700 10px var(--f-mono);letter-spacing:.12em;color:var(--ink-dim);margin:2px 0 4px}
+.lbx .lb-hit{padding:10px 12px;border:0;border-radius:10px;background:transparent;gap:4px}
+.lbx .lb-hit b{display:flex;align-items:center;gap:8px;font:700 14px var(--f-body)}
+.lbx .lb-hit span{font-size:12px}
+.lbx .lb-hit:hover{background:rgba(244,236,223,.05)}
+.lbx .lb-hit.sel{background:rgba(255,181,71,.12);box-shadow:inset 0 0 0 1px rgba(255,181,71,.5)}
+.lbx .lb-sure{position:static;margin:0 0 0 auto;padding:0;border-radius:0;background:transparent;font:700 10px var(--f-mono);font-style:normal;letter-spacing:.08em;color:var(--amber);text-transform:uppercase;flex:none}
+.lbx-hint{margin:0;font-size:12px;line-height:1.45;color:#8a8178}
+.lbx-right{flex:999 1 560px;min-width:0;box-sizing:border-box;padding:16px 22px;display:flex;flex-direction:column;gap:14px;min-height:0;overflow:hidden}
+.lbx-tabs{display:flex;gap:20px;flex-wrap:wrap}
+.lbx-tabs button{padding:0 0 8px;border:0;background:transparent;color:#d9cfc2;font:600 14px var(--f-body);cursor:pointer}
+.lbx-tabs button span{font:500 11px var(--f-mono);color:var(--ink-dim)}
+.lbx-tabs button em{font:700 10px var(--f-mono);font-style:normal;color:var(--amber)}
+.lbx-tabs button[aria-selected="true"]{color:var(--ink);font-weight:700;box-shadow:inset 0 -2px 0 var(--amber)}
+.lbx-tabs button[aria-selected="true"] span{color:var(--amber)}
+.lbx-tabs button:disabled{color:#6e665e;cursor:default}
+.lbx-main{flex:1;min-height:0;display:flex;gap:20px;flex-wrap:wrap}
+.lbx-grid{flex:1 1 300px;min-width:0;min-height:0;max-height:100%;overflow:auto;display:flex;flex-wrap:wrap;align-content:flex-start;gap:12px;padding:3px}
+.lbx .lb-pic{width:auto;padding:0;border:0;background:transparent;gap:6px;font:700 11px var(--f-mono)}
+.lbx .lb-pic img{width:120px;height:170px;border-radius:5px;box-shadow:inset 0 0 0 1px rgba(244,236,223,.12)}
+.lbx .lb-pic.k-spine img{width:46px;height:340px}
+.lbx .lb-pic.k-full img{width:260px;height:170px}
+.lbx .lb-pic.k-disc img{width:140px;height:140px}
+.lbx .lb-pic.sel img{outline:3px solid var(--amber);outline-offset:2px}
+.lbx .lb-pic.sel{color:var(--amber)}
+.lbx .lb-pic:hover img{outline:2px solid rgba(244,236,223,.5);outline-offset:2px}
+.lbx .lb-pic.sel:hover img{outline-color:var(--amber)}
+.lbx-chosen{flex:0 1 250px;min-width:220px;box-sizing:border-box;padding:18px;border-radius:14px;background:rgba(244,236,223,.04);display:flex;flex-direction:column;gap:10px;align-self:stretch}
+.lbx-eye{font:700 10px var(--f-mono);letter-spacing:.12em;color:var(--ink-dim)}
+.lbx-chosen b{font:800 24px/1.05 var(--f-display);text-transform:uppercase;letter-spacing:.02em}
+.lbx-sub{font:500 12px var(--f-mono);color:var(--ink-dim)}
+.lbx-chosen p{margin:0;flex:1;font-size:14px;line-height:1.5;color:#d9cfc2}
+.lbx-use{height:48px;border:0;border-radius:12px;background:var(--amber);color:var(--night);font:800 15px var(--f-body);cursor:pointer}
+.lbx-use:hover{filter:brightness(1.06)}
+.lbx-usefit{height:42px;border:0;border-radius:12px;background:transparent;box-shadow:inset 0 0 0 1px rgba(244,236,223,.28);color:var(--ink);font:700 14px var(--f-body);cursor:pointer}
+.lbx-usefit:hover{box-shadow:inset 0 0 0 1px rgba(244,236,223,.55)}
+.lbx-use:disabled,.lbx-usefit:disabled{opacity:.55;cursor:progress}
+.lbx-foot{padding:12px 22px;font-size:12px;color:#8a8178;box-shadow:0 -1px 0 rgba(244,236,223,.08)}
+.lbx .lb-wait{flex:1}
+@media (max-width:760px){.lbx{height:100%}.lbx-left{max-width:none;flex-basis:100%;box-shadow:0 1px 0 rgba(244,236,223,.08)}.lbx-hits{grid-auto-flow:column;grid-auto-columns:minmax(200px,1fr);overflow-x:auto}.lbx-hint{display:none}.lbx-chosen{flex-basis:100%}}
+
+
+/* ---------- direction A: the loading screen ---------- */
+#load .load-in{display:flex;flex-direction:column;align-items:center;gap:22px;font:700 12px var(--f-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ink)}
+.load-mark{width:132px;height:132px}
+.load-word{font:800 58px/.9 var(--f-display);letter-spacing:.01em;text-transform:none;color:var(--ink)}
+.load-word i{font-style:normal;color:var(--amber)}
+.load-bar{position:relative;display:block;width:260px;height:4px;border-radius:4px;background:#2b2724;overflow:hidden}
+.load-bar i{position:absolute;top:0;left:0;width:34%;height:4px;border-radius:4px;background:var(--amber);animation:loadSlide 1.6s cubic-bezier(.5,0,.3,1) infinite}
+@keyframes loadSlide{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}
+#loadMsg{max-width:min(560px,90vw);text-align:center;line-height:1.5}
+.load-tip{position:fixed;left:0;right:0;bottom:40px;margin:0;padding:0 16px;text-align:center;font:500 14px var(--f-body);letter-spacing:0;text-transform:none;color:#d9cfc2}
+.load-tip b{font:700 10px var(--f-mono);letter-spacing:.14em;color:var(--amber);margin-right:10px}
+.load-tip kbd{font:700 11px/1 var(--f-mono);color:var(--night);background:var(--ink);border-radius:5px;padding:3px 6px;margin:0 2px}
+.load-tip:empty{display:none}
+@media (prefers-reduced-motion:reduce){.load-bar i{animation:none;width:100%;opacity:.6}}
+.pstep{display:inline-flex;gap:2px;padding:0 6px;box-shadow:-1px 0 0 rgba(244,236,223,.14),1px 0 0 rgba(244,236,223,.14)}
+.rl-sec{margin:6px 6px 2px;font:700 10px var(--f-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--amber)}
+.rl-sec:not(:first-child){margin-top:10px;color:var(--ink-dim)}
+.rl-out{margin:0;font-size:12px;color:var(--ink-dim)}
+.rl-out button{padding:0;border:0;background:transparent;color:var(--amber);font:600 12px var(--f-body);text-decoration:underline;cursor:pointer}
+.rl-chosen{max-height:min(18vh,150px);border-color:rgba(255,181,71,.45)}
+.rl-chosen+.rl-list{max-height:min(26vh,230px)}
 </style>
 
 <canvas id="gl" tabindex="0" aria-label="Estantería de videojuegos en 3D"></canvas>
@@ -586,49 +925,76 @@ button,select,input,textarea{font:inherit;color:inherit}
 
 <div class="winctl" id="winctl" role="group" aria-label="Ventana"><button type="button" data-win="min" aria-label="Minimizar" title="Minimizar"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5.5h10" stroke="currentColor" stroke-width="1"/></svg></button><button type="button" data-win="max" aria-label="Maximizar" title="Maximizar"><svg class="mx" viewBox="0 0 10 10" aria-hidden="true"><rect x=".5" y=".5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1"/></svg><svg class="rs" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 2.5V.5h7v7h-2M.5 2.5h7v7h-7z" fill="none" stroke="currentColor" stroke-width="1"/></svg></button><button type="button" class="x" data-win="close" aria-label="Cerrar" title="Cerrar"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M.5.5l9 9M9.5.5l-9 9" stroke="currentColor" stroke-width="1.1"/></svg></button></div>
 <header class="hud-top">
-  <div class="brand"><b>MyVLibrary</b><span id="brandCount"></span></div>
+  <div class="brand"><svg class="brand-mark" viewBox="0 0 120 120" aria-hidden="true"><rect x="12" y="98" width="96" height="6" rx="3" fill="#4a4540"/><g transform="translate(60 99) rotate(-17)"><rect x="-22" y="-84" width="22" height="84" rx="3" fill="#f4ecdf"/></g><g transform="translate(60 99) rotate(17)"><rect x="0" y="-84" width="22" height="84" rx="3" fill="#ffb547"/></g></svg><div class="brand-txt"><b class="wordmark"><i>MYV</i>LIBRARY</b><span id="brandCount"></span></div></div>
   <div class="sysbar" id="sysbar" hidden><button type="button" class="sys-nav" data-sys="-1" aria-label="Sistema anterior">‹</button><div class="sysname"><b></b><span></span></div><button type="button" class="sys-nav" data-sys="1" aria-label="Sistema siguiente">›</button></div>
+  <div class="views" id="views" role="group" aria-label="Vista">
+    <button class="view-btn" data-face="spine" type="button" aria-pressed="true" title="Las cajas de lado, con el lomo a la vista (G)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M6 20V7M10 20V9M14 20V5M17 20l2.5-11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Lomos</span></button>
+    <button class="view-btn" data-face="front" type="button" aria-pressed="false" title="Las cajas de frente, con la portada a la vista (G)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="7" height="11" rx="1" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13.5" y="5" width="7" height="11" rx="1" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2 20h20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Portadas</span></button>
+  </div>
   <div class="tools">
-    <nav class="pills" id="pills" aria-label="Estantes"></nav>
     <button class="icon-btn rl-btn" id="rlBtn" type="button" aria-pressed="false" title="Ruleta (R)"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 1.8v3.9M8 10.3v3.9M1.8 8h3.9M10.3 8h3.9" stroke="currentColor" stroke-width="1.3"/><circle cx="12.2" cy="4" r="1.1" fill="currentColor"/></svg><span>Ruleta</span></button>
-    <button class="icon-btn filter-btn" id="filterBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="filterPop" title="Filtro (F)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.2 3h11.6L9.3 8.4V13l-2.6-1.3V8.4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span>Filtro</span></button>
     <div class="field">
       <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
       <label class="label-sr" for="q">Buscar</label>
       <input id="q" type="search" placeholder="Buscar" autocomplete="off">
       <span id="count" hidden></span>
+      <kbd class="field-key" aria-hidden="true">/</kbd>
     </div>
-    <button class="icon-btn" id="setBtn" type="button" aria-expanded="false" aria-controls="settings">Ajustes</button>
+    <button class="icon-btn filter-btn" id="filterBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="filterPop" title="Filtro (F)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.2 3h11.6L9.3 8.4V13l-2.6-1.3V8.4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span>Filtro</span></button>
+    <button class="icon-btn set-btn" id="setBtn" type="button" aria-expanded="false" aria-controls="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Ajustes</span></button>
     <button class="icon-btn" id="closeBtn" type="button">Volver a Playnite</button>
+  </div>
+  <div class="shelfrow">
+    <nav class="pills" id="pills" aria-label="Estantes"></nav>
+    <button class="sort-btn" id="sortBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="sortPop"><span>Orden</span><b id="sortName">A–Z</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   </div>
 </header>
 
 <div class="pop filter-pop" id="filterPop" hidden role="menu" aria-label="Filtro"></div>
+<div class="pop filter-pop sort-pop" id="sortPop" hidden role="menu" aria-label="Orden"></div>
 <aside class="rl-panel" id="rlPanel" hidden aria-label="Ruleta"></aside>
 <input type="file" id="artFile" accept="image/png,image/jpeg,image/webp" hidden>
 <input type="file" id="manualFile" accept="application/pdf,.pdf" hidden>
 <aside class="rl-result" id="rlResult" hidden aria-live="polite"></aside>
 <div class="pop" id="settings" hidden role="dialog" aria-label="Ajustes">
-  <div class="set-tabs" role="tablist"><button type="button" role="tab" data-tab-btn="general">General</button><button type="button" role="tab" data-tab-btn="look">Ambiente</button><button type="button" role="tab" data-tab-btn="music" id="tabMusic">Música</button><button type="button" role="tab" data-tab-btn="emuvr">EmuVR</button></div>
-  <div class="set-row" data-tab="general"><span>Diseño</span><div class="seg" data-pref="layout"><button type="button" data-v="rooms">Salas por sistema</button><button type="button" data-v="wall">Balda de pared</button><button type="button" data-v="cases">Estanterías</button></div></div>
-  <div class="set-row" data-tab="general"><span>Estantes</span><div class="seg" data-pref="group"><button type="button" data-v="status">Estado</button><button type="button" data-v="cat">Categoría</button><button type="button" data-v="plat">Plataforma</button><button type="button" data-v="fmt">Formato</button><button type="button" data-v="all">Todo</button></div></div>
-  <div class="set-row" data-tab="general"><span>Orden</span><div class="seg" data-pref="sort"><button type="button" data-v="alpha">A–Z</button><button type="button" data-v="hours">Horas</button><button type="button" data-v="recent">Recientes</button><button type="button" data-v="added">Añadidos</button><button type="button" data-v="year">Año</button></div></div>
-  <div class="set-row" data-tab="look"><span>Ambiente</span><div class="rooms" id="roomPick"></div></div>
-  <div class="set-row" data-tab="look"><span>Luz</span><div class="seg" data-pref="light"><button type="button" data-v="cine">Cine</button><button type="button" data-v="noche">Noche</button><button type="button" data-v="tarde">Tarde</button><button type="button" data-v="dia">Día</button></div></div>
-  <div class="set-row" data-tab="general"><span>Formato en consolas</span><div class="seg" data-pref="fmtCon"><button type="button" data-v="lock">El original</button><button type="button" data-v="free">Libre</button></div><p class="set-note">Con «El original», cada juego de consola va en la caja y el medio de su sistema (PlayStation en caja de CD grande, PS2 en caja DVD, Super Nintendo en cartucho…). Los de PC se pueden cambiar siempre.</p></div>
-  <div class="set-row" data-tab="general"><span>Precinto</span><div class="seg" data-pref="seal"><button type="button" data-v="ask">Preguntar</button><button type="button" data-v="manual">A mano</button><button type="button" data-v="auto">Quitar solo</button></div><p class="set-note">Los juegos que nunca has abierto llegan precintados: con «A mano» el precinto solo se quita tirando de la lengüeta.</p></div>
-  <div class="set-row demo-only" data-tab="general"><span>Al terminar una partida</span><div class="seg" data-pref="autoStatus"><button type="button" data-v="off">No cambiar nada</button><button type="button" data-v="on">Marcar «Jugando»</button></div></div>
-  <div class="set-row" data-tab="look"><span>Sonido</span><div class="seg" data-pref="sound"><button type="button" data-v="on">Sí</button><button type="button" data-v="off">No</button></div></div>
-  <div class="set-row" data-tab="look"><span>Volumen de los efectos <b id="volVal" class="vol-val"></b></span><input id="volRange" class="vol" type="range" min="0" max="100" step="5"></div>
-  <div class="set-row" data-tab="look"><span>Tráiler</span><div class="seg" data-pref="trailer"><button type="button" data-v="on">Con sonido</button><button type="button" data-v="mute">Sin sonido</button><button type="button" data-v="off">No</button></div></div>
-  <div class="set-row" data-tab="look"><span>Zoom al pasar por encima</span><div class="seg" data-pref="zoom"><button type="button" data-v="soft">Suave</button><button type="button" data-v="on">Normal</button><button type="button" data-v="big">Mucho</button><button type="button" data-v="off">No</button></div></div>
-  <div class="set-row" data-tab="look"><span>Vista de la estantería</span><div class="seg" data-pref="near"><button type="button" data-v="off">Normal</button><button type="button" data-v="on">Más cerca</button></div></div>
-  <div class="set-row" data-tab="look"><span>Rueda del ratón</span><div class="seg" data-pref="wheel"><button type="button" data-v="page">Pasa página</button><button type="button" data-v="zoom">Acerca y aleja</button></div></div>
-  <div class="set-row" data-tab="look"><span>Esquinas de las cajas</span><div class="seg" data-pref="corners"><button type="button" data-v="real">Como las reales</button><button type="button" data-v="round">Redondeadas</button></div></div>
-  <div class="set-row" data-tab="look"><span>Al sacar algo de la estantería</span><div class="seg" data-pref="hold"><button type="button" data-v="studio">Fondo de estudio</button><button type="button" data-v="room">En la habitación</button></div></div>
-  <div class="set-row" data-tab="general"><span>Ficha al sacar un juego</span><div class="seg" data-pref="cardStart"><button type="button" data-v="hide">Plegada</button><button type="button" data-v="show">Abierta</button></div></div>
-  <div class="set-row" data-tab="general"><span>Escaparate</span><div class="seg" data-pref="attract"><button type="button" data-v="0">No</button><button type="button" data-v="1">1 min</button><button type="button" data-v="3">3 min</button><button type="button" data-v="10">10 min</button></div><p class="set-note">Si no tocas nada durante ese tiempo, la estantería se enseña sola: se acerca a un juego y a otro, saca alguno para darle la vuelta y pasa de sala en sala, en silencio. Se para con cualquier tecla o al mover el ratón.</p></div>
-  <div class="set-row" data-tab="general"><span>Gráficos</span><div class="seg" data-pref="gfx"><button type="button" data-v="auto">Automático</button><button type="button" data-v="high">Nítido</button><button type="button" data-v="low">Rápido</button></div><p class="set-note"><b id="gfxNow" class="gfx-now"></b>Automático baja la nitidez solo cuando la tarjeta gráfica no llega y la vuelve a subir cuando va sobrada. Mientras un juego está en marcha, la habitación casi deja de dibujarse para no quitarle rendimiento.</p></div>
+  <nav class="set-nav" aria-label="Secciones de los ajustes">
+    <div class="set-brand"><svg viewBox="0 0 120 120" aria-hidden="true"><rect x="12" y="98" width="96" height="6" rx="3" fill="#4a4540"/><g transform="translate(60 99) rotate(-17)"><rect x="-22" y="-84" width="22" height="84" rx="3" fill="#f4ecdf"/></g><g transform="translate(60 99) rotate(17)"><rect x="0" y="-84" width="22" height="84" rx="3" fill="#ffb547"/></g></svg><b>Ajustes</b></div>
+    <label class="set-find"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span class="label-sr">Buscar un ajuste</span><input id="setFind" type="search" placeholder="Buscar un ajuste" autocomplete="off"></label>
+    <div class="set-tabs" role="tablist" aria-orientation="vertical">
+      <button type="button" role="tab" data-tab-btn="shelf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M6 20V7M10 20V9M14 20V5M17 20l2.5-11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Estantería</span></button>
+      <button type="button" role="tab" data-tab-btn="cases"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6zM9 3v18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Cajas</span></button>
+      <button type="button" role="tab" data-tab-btn="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Al jugar</span></button>
+      <button type="button" role="tab" data-tab-btn="room"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8l3 8H5zM12 11v9M8 20h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Sala</span></button>
+      <button type="button" role="tab" data-tab-btn="music" id="tabMusic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM17 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Música</span></button>
+      <button type="button" role="tab" data-tab-btn="emuvr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>EmuVR</span></button>
+      <button type="button" role="tab" data-tab-btn="gfx"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18a8 8 0 1 1 16 0M12 18l4-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Gráficos</span></button>
+    </div>
+  </nav>
+  <div class="set-main">
+  <div class="set-head"><div><h2 id="setTitle">Estantería</h2><p id="setSub"></p></div><button type="button" class="set-close" id="setClose">Cerrar <kbd>Esc</kbd></button></div>
+  <div class="set-row" data-tab="shelf"><span>Diseño</span><div class="seg" data-pref="layout"><button type="button" data-v="rooms">Salas por sistema</button><button type="button" data-v="wall">Balda de pared</button><button type="button" data-v="cases">Estanterías</button></div></div>
+  <div class="set-row" data-tab="shelf"><span>Estantes</span><div class="seg" data-pref="group"><button type="button" data-v="status">Estado</button><button type="button" data-v="cat">Categoría</button><button type="button" data-v="plat">Plataforma</button><button type="button" data-v="fmt">Formato</button><button type="button" data-v="all">Todo</button></div></div>
+  <div class="set-row" data-tab="shelf"><span>Orden</span><div class="seg" data-pref="sort"><button type="button" data-v="alpha">A–Z</button><button type="button" data-v="hours">Horas</button><button type="button" data-v="recent">Recientes</button><button type="button" data-v="added">Añadidos</button><button type="button" data-v="year">Año</button></div></div>
+  <div class="set-row" data-tab="shelf"><span>Cajas en la balda</span><div class="seg" data-pref="face"><button type="button" data-v="spine">Lomos</button><button type="button" data-v="front">Portadas</button></div><p class="set-note">Portadas: todas de frente, como las novedades de una tienda. Caben menos por balda, y la rueda pasa de página. También con la G.</p></div>
+  <div class="set-row" data-tab="shelf"><span>Vista de la estantería</span><div class="seg" data-pref="shelfView"><button type="button" data-v="room">Toda la sala</button><button type="button" data-v="shelf">La estantería</button><button type="button" data-v="near">Más cerca</button></div><p class="set-note">La estantería: los juegos grandes, y la vista se desliza por la balda con el ratón. Toda la sala: también la mesa o la tele, como antes.</p></div>
+  <div class="set-row" data-tab="shelf"><span>Zoom al pasar por encima</span><div class="seg" data-pref="zoom"><button type="button" data-v="soft">Suave</button><button type="button" data-v="on">Normal</button><button type="button" data-v="big">Mucho</button><button type="button" data-v="off">No</button></div></div>
+  <div class="set-row" data-tab="shelf"><span>Rueda del ratón</span><div class="seg" data-pref="wheel"><button type="button" data-v="page">Pasa página</button><button type="button" data-v="zoom">Acerca y aleja</button></div></div>
+  <div class="set-row" data-tab="cases"><span>Lomos</span><div class="seg" data-pref="spine"><button type="button" data-v="art">Ilustrados</button><button type="button" data-v="plain">Lisos</button></div><p class="set-note">Ilustrados: la imagen de fondo del juego a lo largo del lomo, con su logo si lo tiene. Un escaneo del lomo real siempre va por delante.</p></div>
+  <div class="set-row" data-tab="cases"><span>Esquinas de las cajas</span><div class="seg" data-pref="corners"><button type="button" data-v="real">Como las reales</button><button type="button" data-v="round">Redondeadas</button></div></div>
+  <div class="set-row" data-tab="cases"><span>Formato en consolas</span><div class="seg" data-pref="fmtCon"><button type="button" data-v="lock">El original</button><button type="button" data-v="free">Libre</button></div><p class="set-note">Con «El original», cada juego de consola va en la caja y el medio de su sistema (PlayStation en caja de CD grande, PS2 en caja DVD, Super Nintendo en cartucho…). Los de PC se pueden cambiar siempre.</p></div>
+  <div class="set-row" data-tab="cases"><span>Precinto</span><div class="seg" data-pref="seal"><button type="button" data-v="ask">Preguntar</button><button type="button" data-v="manual">A mano</button><button type="button" data-v="auto">Quitar solo</button></div><p class="set-note">Los juegos que nunca has abierto llegan precintados: con «A mano» el precinto solo se quita tirando de la lengüeta.</p></div>
+  <div class="set-row wide pn-row" data-tab="cases"><span>Imágenes de internet</span><div class="seg" data-pref="lbRegion"><button type="button" data-v="auto" title="Según el idioma">Auto</button><button type="button" data-v="es">España</button><button type="button" data-v="eu">Europa</button><button type="button" data-v="na" title="Norteamérica">Norteam.</button><button type="button" data-v="jp">Japón</button></div><p class="set-note">Contraportadas, lomos y discos de la base de datos de LaunchBox, y portadas de Steam, SteamGridDB y libretro: búscalos desde la ficha de cada juego, o rellena lo que falte de golpe (de LaunchBox). Aquí se elige de qué región se prefieren.</p><div class="lb-acts"><button type="button" class="pbtn" id="lbFillRoom">Rellenar lo que falte en esta sala</button><button type="button" class="pbtn" id="lbFillAll">En toda la biblioteca</button><button type="button" class="pbtn" id="lbStop" hidden>Parar</button><button type="button" class="pbtn ghost" id="lbUpdate">Actualizar la base de datos</button></div><p class="set-note" id="lbNote" aria-live="polite"></p></div>
+  <div class="set-row pn-row" data-tab="cases"><span>Clave de SteamGridDB</span><label class="field key-field"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="5" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 8h7M12.5 8v2.5M10.5 8v2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><input id="sgdbKey" type="password" autocomplete="off" spellcheck="false" placeholder="Pégala aquí" aria-label="Clave de SteamGridDB"></label><p class="set-note">Para buscar portadas hechas por la gente en SteamGridDB (no hace falta para lo demás). Es gratis: en steamgriddb.com, Preferencias → API. Se guarda solo en este ordenador.</p></div>
+  <div class="set-row" data-tab="play"><span>Al sacar algo de la estantería</span><div class="seg" data-pref="hold"><button type="button" data-v="studio">Fondo de estudio</button><button type="button" data-v="room">En la habitación</button></div></div>
+  <div class="set-row" data-tab="play"><span>Ficha al sacar un juego</span><div class="seg" data-pref="cardStart"><button type="button" data-v="hide">Plegada</button><button type="button" data-v="show">Abierta</button></div></div>
+  <div class="set-row demo-only" data-tab="play"><span>Al terminar una partida</span><div class="seg" data-pref="autoStatus"><button type="button" data-v="off">No cambiar nada</button><button type="button" data-v="on">Marcar «Jugando»</button></div></div>
+  <div class="set-row" data-tab="play"><span>Tráiler</span><div class="seg" data-pref="trailer"><button type="button" data-v="on">Con sonido</button><button type="button" data-v="mute">Sin sonido</button><button type="button" data-v="off">No</button></div></div>
+  <div class="set-row wide" data-tab="room"><span>Ambiente</span><div class="rooms" id="roomPick"></div></div>
+  <div class="set-row" data-tab="room"><span>Luz</span><div class="seg" data-pref="light"><button type="button" data-v="cine">Cine</button><button type="button" data-v="noche">Noche</button><button type="button" data-v="tarde">Tarde</button><button type="button" data-v="dia">Día</button></div></div>
+  <div class="set-row" data-tab="room"><span>Sonido</span><div class="seg" data-pref="sound"><button type="button" data-v="on">Sí</button><button type="button" data-v="off">No</button></div></div>
+  <div class="set-row" data-tab="room"><span>Volumen de los efectos <b id="volVal" class="vol-val"></b></span><input id="volRange" class="vol" type="range" min="0" max="100" step="5"></div>
+  <div class="set-row" data-tab="room"><span>Escaparate</span><div class="seg" data-pref="attract"><button type="button" data-v="0">No</button><button type="button" data-v="1">1 min</button><button type="button" data-v="3">3 min</button><button type="button" data-v="10">10 min</button></div><p class="set-note">Si no tocas nada durante ese tiempo, la estantería se enseña sola: se acerca a un juego y a otro, saca alguno para darle la vuelta y pasa de sala en sala, en silencio. Se para con cualquier tecla o al mover el ratón.</p></div>
+  <div class="set-row" data-tab="gfx"><span>Gráficos</span><div class="seg" data-pref="gfx"><button type="button" data-v="auto">Automático</button><button type="button" data-v="high">Nítido</button><button type="button" data-v="low">Rápido</button></div><p class="set-note"><b id="gfxNow" class="gfx-now"></b>Automático baja la nitidez solo cuando la tarjeta gráfica no llega y la vuelve a subir cuando va sobrada. Mientras un juego está en marcha, la habitación casi deja de dibujarse para no quitarle rendimiento.</p></div>
   <div class="set-row" data-tab="music"><span>Álbumes</span><div class="seg" data-pref="mfAlb"><button type="button" data-v="year">Por año</button><button type="button" data-v="lp">Vinilo</button><button type="button" data-v="cass">Casete</button><button type="button" data-v="cd">CD</button></div></div>
   <div class="set-row" data-tab="music"><span>Listas</span><div class="seg" data-pref="mfPl"><button type="button" data-v="lp">Vinilo</button><button type="button" data-v="cass">Casete</button><button type="button" data-v="cd">CD</button></div></div>
   <div class="set-row" data-tab="music"><span>Canciones sueltas</span><div class="seg" data-pref="mfSong"><button type="button" data-v="year">Por año</button><button type="button" data-v="lp">Vinilo</button><button type="button" data-v="cass">Casete</button><button type="button" data-v="cd">CD</button></div></div>
@@ -636,15 +1002,17 @@ button,select,input,textarea{font:inherit;color:inherit}
   <div class="set-row" data-tab="music"><span>Tus mezclas se graban en</span><div class="seg" data-pref="mixFmt"><button type="button" data-v="cd">CD</button><button type="button" data-v="cass">Casete</button></div><p class="set-note">Cuando hay varias canciones en la bolsa, se graban antes en el ordenador en un solo CD o casete.</p></div>
   <div class="set-row" data-tab="music"><span>Vinilos y casetes</span><div class="seg" data-pref="flip"><button type="button" data-v="off">Todo seguido</button><button type="button" data-v="on">Dar la vuelta a mitad</button></div></div>
   <div class="set-row" data-tab="music"><span>Volumen de la música <b id="mvolVal" class="vol-val"></b></span><input id="mvolRange" class="vol" type="range" min="0" max="100" step="5"></div>
-  <div class="set-row" data-tab="emuvr"><span>Modelos de cada sistema</span><div class="ugc-list" id="libList"></div><p class="set-note">Lee tu carpeta de .ugc y elige la consola, la caja y el medio de cada sistema. Las cajas de EmuVR se abren con su animación y llevan la carátula del juego; los cartuchos y discos, su etiqueta.</p></div>
-  <div class="set-row" data-tab="emuvr"><span>Decoración de la sala (.ugc o .glb)</span><div class="ugc-list" id="decoList"></div><p class="set-note">Figuras, la caja de una consola o cualquier .ugc de EmuVR, y también cualquier modelo .glb (el formato 3D más común: lo exporta Blender y lo ofrecen casi todas las webs de modelos), en la sala del sistema en el que estás; cada sala tiene la suya. Colocar: arrástralas a cualquier superficie; la rueda las gira y, con Mayús, cambia su tamaño.</p></div>
-  <div class="set-row" data-tab="emuvr"><span>Consolas y pantallas de EmuVR (.ugc)</span><div class="ugc-list" id="ugcList"></div><p class="set-note">En las salas por sistema, un .ugc de EmuVR sustituye a la consola genérica de ese sistema, a una tele o al monitor. Las consolas que trae EmuVR se leen de su carpeta. Todo se guarda solo en este equipo.</p></div>
+  <div class="set-row wide" data-tab="emuvr"><span>Modelos de cada sistema</span><div class="ugc-list" id="libList"></div><p class="set-note">Lee tu carpeta de .ugc y elige la consola, la caja y el medio de cada sistema. Las cajas de EmuVR se abren con su animación y llevan la carátula del juego; los cartuchos y discos, su etiqueta.</p></div>
+  <div class="set-row wide" data-tab="emuvr"><span>Decoración de la sala (.ugc o .glb)</span><div class="ugc-list" id="decoList"></div><p class="set-note">Figuras, la caja de una consola o cualquier .ugc de EmuVR, y también cualquier modelo .glb (el formato 3D más común: lo exporta Blender y lo ofrecen casi todas las webs de modelos), en la sala del sistema en el que estás; cada sala tiene la suya. Colocar: arrástralas a cualquier superficie; la rueda las gira y, con Mayús, cambia su tamaño.</p></div>
+  <div class="set-row wide" data-tab="emuvr"><span>Consolas y pantallas de EmuVR (.ugc)</span><div class="ugc-list" id="ugcList"></div><p class="set-note">En las salas por sistema, un .ugc de EmuVR sustituye a la consola genérica de ese sistema, a una tele o al monitor. Las consolas que trae EmuVR se leen de su carpeta. Todo se guarda solo en este equipo.</p></div>
   <input type="file" id="ugcFile" accept=".ugc" hidden>
   <input type="file" id="decoFile" accept=".ugc,.glb" hidden>
   <input type="file" id="libDir" webkitdirectory multiple hidden>
   <input type="file" id="emuvrDir" webkitdirectory multiple hidden>
-  <p class="set-note set-row" data-tab="general">Los estados y categorías solo cambian cuando tú los cambias.</p>
+  <p class="set-note set-row set-foot" data-tab="play">Los estados y categorías solo cambian cuando tú los cambias.</p>
+  <p class="set-none" id="setNone" hidden>Ningún ajuste tiene ese nombre.</p>
   <p class="set-ver">MyVLibrary <!--VERSION--></p>
+  </div>
 </div>
 <aside class="info" id="info" hidden aria-label="Ficha del juego"></aside>
 <button class="info-tab" id="infoTab" type="button" hidden aria-label="Mostrar la ficha del juego"></button>
@@ -663,6 +1031,7 @@ button,select,input,textarea{font:inherit;color:inherit}
 <div class="epbar" id="epbar" hidden><button type="button" class="pbtn icon" id="epPrev" aria-label="Capítulos anteriores">‹</button><span class="ep-range" id="epRange"></span><button type="button" class="pbtn icon" id="epNext" aria-label="Capítulos siguientes">›</button><label class="field ep-field"><input id="epQ" type="search" placeholder="Buscar capítulo (número o título)" autocomplete="off"></label><div class="ep-list" id="epList" hidden></div></div>
 <div class="resume" id="resume" hidden role="dialog" aria-modal="true" aria-label="Retomar"></div>
 <div class="fit-ed" id="fitEd" hidden role="dialog" aria-modal="true" aria-labelledby="fitTitle"></div>
+<div class="fit-ed lb-ed" id="lbEd" hidden role="dialog" aria-modal="true" aria-labelledby="lbTitle"></div>
 <div class="lib" id="lib" hidden role="dialog" aria-modal="true" aria-label="Biblioteca de modelos"></div>
 <div class="deco-bar" id="decoBar" hidden role="toolbar" aria-label="Decorar la sala"></div>
 
@@ -683,4 +1052,10 @@ button,select,input,textarea{font:inherit;color:inherit}
 </div>
 
 <div id="fade" aria-hidden="true"></div>
-<div id="load"><div><span class="mark" aria-hidden="true"></span><span id="loadMsg">Colocando los juegos en la estantería…</span></div></div>
+<div id="load"><div class="load-in">
+  <svg class="load-mark" viewBox="0 0 120 120" aria-hidden="true"><rect x="12" y="99" width="96" height="5" rx="2.5" fill="#4a4540"/><g transform="translate(60 99)"><g transform="rotate(-17)"><animateTransform attributeName="transform" type="rotate" values="0;0;-17;-17;0" keyTimes="0;.22;.52;.86;1" keySplines=".5 0 .2 1;.5 0 .2 1;.5 0 .2 1;.5 0 .2 1" calcMode="spline" dur="2.6s" repeatCount="indefinite"/><rect x="-21" y="-82" width="21" height="82" rx="3" fill="#f4ecdf"/><rect x="-21" y="-70" width="21" height="9" fill="#121110" opacity=".22"/></g></g><g transform="translate(60 99)"><g transform="rotate(17)"><animateTransform attributeName="transform" type="rotate" values="0;0;17;17;0" keyTimes="0;.22;.52;.86;1" keySplines=".5 0 .2 1;.5 0 .2 1;.5 0 .2 1;.5 0 .2 1" calcMode="spline" dur="2.6s" repeatCount="indefinite"/><rect x="0" y="-82" width="21" height="82" rx="3" fill="#ffb547"/><rect x="0" y="-70" width="21" height="9" fill="#121110" opacity=".22"/></g></g></svg>
+  <b class="load-word"><i>MYV</i>LIBRARY</b>
+  <span class="load-bar" aria-hidden="true"><i></i></span>
+  <span id="loadMsg">Abriendo la estantería…</span>
+  <p class="load-tip" id="loadTip"></p>
+</div></div>

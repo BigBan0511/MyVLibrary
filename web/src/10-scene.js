@@ -25,6 +25,12 @@ const allMats = []; let ENV_K = 1;
 function M(Type, p, envBase = 1) { const m = new Type(p); m.userData.envBase = envBase; m.envMapIntensity = envBase * ENV_K; allMats.push(m); return m; }
 function unM(m) { if (!m) return; const i = allMats.indexOf(m); if (i >= 0) allMats.splice(i, 1); m.dispose(); }
 function setEnvK(k) { ENV_K = k; for (const m of allMats) m.envMapIntensity = m.userData.envBase * k; }
+/* a cover is read from close: its picture is taken a little sharper than the card would choose by itself (which, between
+   two sizes of the picture, mixes in the smaller one and leaves print and faces soft) */
+function crispMap(sh) { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', THREE.ShaderChunk.map_fragment.replace('texture2D( map, vUv )', 'texture2D( map, vUv, -0.65 )')); }
+function crisp(m) { m.onBeforeCompile = crispMap; return m; }
+/* how much finer the faces of a case are printed when it is the one being looked at (00-data.js, printFine) */
+function hiK() { return prefs.gfx === 'low' ? 1 : 2; }
 function addBox(w, h, d, mat, x, y, z, parent = scene) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; parent.add(m); return m; }
 
 /* image-based light: a dim room lit from one warm ceiling light, prefiltered once */
@@ -309,8 +315,8 @@ class Case {
     this.root = new THREE.Group(); this.inner = new THREE.Group(); this.root.add(this.inner); scene.add(this.root);
     this.edge = isB ? M(THREE.MeshStandardMaterial, { color: g.spine || g.pal[0], roughness: .7 }, .6) : MAT.edge[g.fmt];
     const cp = isB ? { roughness: .62, clearcoat: .3, clearcoatRoughness: .4 } : isJ ? { roughness: .45, clearcoat: .7, clearcoatRoughness: .08 } : { roughness: .52, clearcoat: .55, clearcoatRoughness: .14 };
-    this.frontMat = M(THREE.MeshPhysicalMaterial, { color: g.pal[0], ...cp }, .8);
-    this.backMat = M(THREE.MeshPhysicalMaterial, { color: g.pal[0], ...cp }, .8);
+    this.frontMat = crisp(M(THREE.MeshPhysicalMaterial, { color: g.pal[0], ...cp }, .8));
+    this.backMat = crisp(M(THREE.MeshPhysicalMaterial, { color: g.pal[0], ...cp }, .8));
     const shellD = split + d / 2, lidD = d / 2 - split; this.shellD = shellD; this.lidD = lidD;
     this.shell = new THREE.Mesh(G.shell, [MAT.tray[g.fmt], this.backMat, this.edge]); this.shell.position.z = -d / 2 + shellD / 2; this.inner.add(this.shell);
     this.pivot = new THREE.Group(); this.pivot.position.set(-w / 2, 0, split); this.inner.add(this.pivot);
@@ -354,6 +360,8 @@ class Case {
     this.tag(this.shell); this.tag(this.lid); this.tag(this.spine);
     this.home = { pos: new V3(), quat: new Q4(), x: 0, board: 0 };
     this.pullHold = 0; this.fast = false; this.leaving = false;
+    /* c.hi: its faces are printed fine */
+    this.hi = false; this.printK = 1;
     this.mode = 'home'; this.faceOut = false; this.hoverA = 0; this.hoverT = 0; this.flipA = 0; this.flipT = 0; this.openA = 0;
     this.tearA = 0; this.tearDone = 0; this.glowT = 0; this.glowA = 0; this.dimmed = false; this.detail = false; this.dirty = false;
     this.hand = new V3(); this.dragging = false;
@@ -495,6 +503,7 @@ class Case {
     this.placeExtras();
   }
   placeExtras() {
+    /* (in the row of covers there is no shelf under it: no stand, no footprint in the dust, no cobweb) */
     const home = this.mode === 'home' && !this.leaving && !this.hidden, show = !this.faceOut && !this.hidden, { w, h, d } = this.dim;
     if (typeof markContacts === 'function') markContacts();
     this.contact.visible = home && this.faceOut;
@@ -507,18 +516,28 @@ class Case {
     if (this.web.visible) { this.web.scale.set(4.6, gap, 1); this.web.position.set(this.home.x + 1.9, this.home.board + this.dim.h + gap / 2, (this.home.front || SHELF.front) - 1.4); this.web.rotation.set(0, -.25, 0); }
   }
   ensureCover() {
-    if (this.coverTex && !this.dirty) return;
+    const k = this.hi ? hiK() : 1;
+    if (this.coverTex && !this.dirty && this.printK === k) return;
     if (this.coverTex) this.coverTex.dispose();
-    this.coverCanvas = drawCover(this.g); this.coverTex = tex(this.coverCanvas);
+    this.coverCanvas = printFine(k, () => drawCover(this.g)); this.coverTex = tex(this.coverCanvas); this.printK = k;
     this.frontMat.map = this.coverTex; this.frontMat.color.set('#ffffff'); this.frontMat.needsUpdate = true;
+    if (this.dimmed) { this.dimmed = false; this.setDim(true); }
     skinShelfMap(this);
+    /* a case that only shows its cover has nothing else to print again */
+    if (!this.detail) this.dirty = false;
+  }
+  /* printed fine or as usual: whatever it is showing is printed again at once */
+  setHi(on) {
+    on = !!on; if (this.hi === on) return; this.hi = on;
+    if (!this.coverTex || this.disposed || (this.hi ? hiK() : 1) === this.printK) return;
+    if (this.detail) { this.dirty = true; this.ensureDetail(); } else this.ensureCover();
   }
   ensureDetail() {
     this.buildInterior();
     if (this.detail && !this.dirty) return;
     this.ensureCover();
     [this.backTex, this.discTex, this.manTex].forEach(t => t && t.dispose());
-    this.backTex = tex(drawBack(this.g, this.coverCanvas)); this.backMat.map = this.backTex; this.backMat.color.set('#ffffff'); this.backMat.needsUpdate = true;
+    this.backTex = tex(printFine(this.printK, () => drawBack(this.g, this.coverCanvas))); this.backMat.map = this.backTex; this.backMat.color.set('#ffffff'); this.backMat.needsUpdate = true;
     this.discTex = tex(drawMediaLabel(this.g, this.coverCanvas)); this.discLabelMat.map = this.discTex; this.discLabelMat.color.set('#ffffff'); this.discLabelMat.needsUpdate = true;
     if (this.extraLabelMats) this.extraLabelMats.forEach((m, k) => { if (m.map) m.map.dispose(); m.map = tex(drawFloppyLabel(this.g, this.coverCanvas, k + 1, this.dim.disks)); m.needsUpdate = true; });
     this.manTex = tex(drawManualCover(this.g, this.coverCanvas)); this.manMat.map = this.manTex; this.manMat.color.set('#ffffff'); this.manMat.needsUpdate = true;
@@ -534,6 +553,8 @@ class Case {
     if (!this.faceOut) this.dropCover();
     this.dropInterior();
     this.detail = false;
+    /* back in its place it is printed as usual again */
+    if (this.hi) this.setHi(false);
   }
   dropCover() { if (!this.coverTex) return; this.coverTex.dispose(); this.coverTex = null; this.coverCanvas = null; this.frontMat.map = null; this.frontMat.color.set(this.g.pal[0]); this.frontMat.needsUpdate = true; }
   refreshSpine() { const c = drawSpine(this.g), x = this.spineCanvas.getContext('2d'); x.clearRect(0, 0, c.width, c.height); x.drawImage(c, 0, 0); this.spineTex.needsUpdate = true; if (!this.g.real || this.g.pal) { this.edgeTint(); } }
@@ -553,9 +574,11 @@ class Case {
     let dist, offX = 0, offY = 0, extra = 0, tx = 0, ty = 0, tz = 0;
     if (this.mode === 'inspect') {
       const hk = camera.aspect < .95 ? 2.05 : 1.66, sw = studio.sway, gb = this.grab;
-      const wide = this.skin ? this.skin.view : null; dist = lerp(fitDist(D.w * 1.85, D.h * hk), wide ? fitDist(wide.w * 1.2, wide.h * hk) : fitDist(D.w * 2 * 1.2, D.h * hk), o);
-      /* with the card open the case moves right to leave it room; otherwise it sits in the middle */
-      if (camera.aspect > 1.25 && prefs.card !== 'hide') offX = viewW(dist) * .1;
+      /* with the card open the case keeps to the rest of the window: it stands in the middle of what the card leaves
+         free (the card is on the right unless it was dragged to the left), and far enough to fit there */
+      const cs = camera.aspect > 1.25 && prefs.card !== 'hide' ? cardSpace() : 0, fw = cs ? innerWidth / Math.max(1, innerWidth - Math.abs(cs)) : 1;
+      const wide = this.skin ? this.skin.view : null; dist = lerp(fitDist(D.w * 1.85 * fw, D.h * hk), wide ? fitDist(wide.w * 1.2 * fw, wide.h * hk) : fitDist(D.w * 2 * 1.2 * fw, D.h * hk), o);
+      if (cs) offX = viewW(dist) * (-cs / innerWidth) / 2;
       offY = viewH(dist) * (camera.aspect > 1 ? .015 : prefs.card === 'hide' ? .02 : -.05) + sw.y;
       tx = tilt.x + gb.x + sw.pitch + (mo ? mo.pitch : 0); ty = tilt.y + gb.y + sw.yaw + (mo ? mo.yaw : 0); tz = sw.roll + (mo ? mo.roll : 0);
     } else {
@@ -578,6 +601,7 @@ class Case {
     const tp = this.targetPose(), k = this.fast ? 26 : this.mode === 'rest' ? (this.root.position.distanceToSquared(tp.pos) < 4 ? 40 : 6) : (this.mode === 'inspect' || this.mode === 'parked') ? 7 : 9, a = 1 - Math.exp(-k * s);
     /* (a tape case on its way back into its box is moved by hand) */
     if (!this.pinned) {
+      this.fl = null;
       this.root.position.lerp(tp.pos, a); this.root.quaternion.slerp(tp.quat, a);
       const sc = this.root.scale.x + ((this.mode === 'parked' ? PARK_SCALE : 1) * (this.vanish ? .02 : 1) - this.root.scale.x) * a; this.root.scale.setScalar(sc);
     }

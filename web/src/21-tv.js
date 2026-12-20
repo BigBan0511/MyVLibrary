@@ -70,7 +70,7 @@ function drawTV(now) {
     x.fillStyle = 'rgba(210,255,220,.85)'; x.font = `700 16px ${F.mono}`; x.textAlign = 'left'; x.fillText('AV 1', 22, 26);
   } else if (tv.state === 'boot') {
     x.fillStyle = '#000000'; x.fillRect(0, 0, W, H);
-    for (let i = 0; i < 4; i++) { const R = ((t * 150) + i * 60) % 240; x.strokeStyle = `rgba(255,181,71,${Math.max(0, 1 - R / 240)})`; x.lineWidth = 3; x.beginPath(); x.arc(W / 2, H / 2 - 12, R, 0, 7); x.stroke(); }
+    for (let i = 0; i < 4; i++) { /* (the first picture can be drawn a hair before its own start: never a ring of negative size) */ const R = ((Math.max(0, t) * 150) + i * 60) % 240; x.strokeStyle = `rgba(255,181,71,${Math.max(0, 1 - R / 240)})`; x.lineWidth = 3; x.beginPath(); x.arc(W / 2, H / 2 - 12, R, 0, 7); x.stroke(); }
     x.globalAlpha = clamp((t - .35) / .5, 0, 1); x.fillStyle = '#f4ecdf'; x.font = `800 60px ${F.saira}`; x.fillText('MYVLIBRARY', W / 2, H / 2 - 12);
     x.font = `700 16px ${F.mono}`; x.fillStyle = '#ffb547'; x.fillText(deviceLabel() + ' · ' + (tv.g ? mediaT(tv.g, 'LEYENDO DISCO') : T('LEYENDO DISCO')) + '.'.repeat(1 + (Math.floor(t * 3) % 3)), W / 2, H / 2 + 42); x.globalAlpha = 1;
   } else if (tv.state === 'wait' && tv.g) {

@@ -316,8 +316,10 @@ const CAT0 = { faro: ['Partidas cortas', 'Favoritos'], turbo: ['Con amigos', 'Fa
 
 /* viewer preferences */
 const PREF_KEY = 'myvlibrary:prefs';
-const prefs = { group: 'status', shelf: '__all', sort: 'alpha', light: 'cine', hold: 'studio', zoom: 'on', near: 'off', wheel: 'page', corners: 'real', filter: 'all', seal: 'ask', sound: 'on', vol: 80, trailer: 'on', autoStatus: 'off', card: 'show', cardStart: 'hide', cardPos: null, layout: 'rooms', sys: 'PC', fmtCon: 'lock', room: 'salon', mfAlb: 'year', mfPl: 'cd', mfSong: 'year', mixFmt: 'cd', flip: 'off', mvol: 70, setTab: 'general', gfx: 'auto', attract: '3', cats: PLAYNITE ? [] : ['Favoritos', 'Con amigos', 'Partidas cortas', 'Retro', 'Pendientes'] };
+const prefs = { group: 'status', shelf: '__all', sort: 'alpha', light: 'cine', hold: 'studio', zoom: 'on', near: 'off', wheel: 'page', corners: 'real', filter: 'all', seal: 'ask', sound: 'on', vol: 80, trailer: 'on', autoStatus: 'off', card: 'show', cardStart: 'show', cardPos: null, layout: 'rooms', sys: 'PC', fmtCon: 'lock', room: 'salon', mfAlb: 'year', mfPl: 'cd', mfSong: 'year', mixFmt: 'cd', flip: 'off', mvol: 70, setTab: 'general', gfx: 'auto', attract: '3', face: 'spine', lbRegion: 'auto', spine: 'art', cats: PLAYNITE ? [] : ['Favoritos', 'Con amigos', 'Partidas cortas', 'Retro', 'Pendientes'] };
 try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREF_KEY) || '{}') || {}); } catch (e) { }
+/* 0.16.2: the shelf framed close by default (the whole room is still a choice); "closer" from before is the third one */
+if (!['room', 'shelf', 'near'].includes(prefs.shelfView)) prefs.shelfView = prefs.near === 'on' ? 'near' : 'shelf';
 /* rooms by system arrived in 0.4: everyone starts there once; the older designs stay in Settings */
 if (prefs.layoutV !== 2) { prefs.layout = 'rooms'; prefs.layoutV = 2; }
 /* the cinema light arrived in 0.7: everyone gets it once; the other lights stay in Settings */
@@ -406,6 +408,11 @@ function initDemoGames() {
    CANVAS ART
    ===================================================================== */
 function mkCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+/* a face of the case printed finer than usual (the one in your hands, the ones at the front of the row of covers): its
+   canvas is K times bigger and whatever is drawn on it comes out K times finer; the measures in the code stay the same */
+let PRINT_K = 1;
+function printCanvas(W, H) { const c = mkCanvas(Math.round(W * PRINT_K), Math.round(H * PRINT_K)); if (PRINT_K !== 1) c.getContext('2d').scale(PRINT_K, PRINT_K); return c; }
+function printFine(k, fn) { const was = PRINT_K; PRINT_K = k; try { return fn(); } finally { PRINT_K = was; } }
 function lg(x, x0, y0, x1, y1, stops) { const g = x.createLinearGradient(x0, y0, x1, y1); stops.forEach(([o, c]) => g.addColorStop(o, c)); return g; }
 function rg(x, cx, cy, r0, r1, stops) { const g = x.createRadialGradient(cx, cy, r0, cx, cy, r1); stops.forEach(([o, c]) => g.addColorStop(o, c)); return g; }
 function rr(x, X, Y, w, h, r) { r = Math.min(r, w / 2, h / 2); x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r); x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); }

@@ -167,14 +167,20 @@ function skinFaceMatrix(t, r) {
   else if (r.flip) t.matrix.set(-1 / du, 0, r.u1 / du, 0, 1 / dv, -r.v0 / dv, 0, 0, 1);
   else t.matrix.set(1 / du, 0, -r.u0 / du, 0, 1 / dv, -r.v0 / dv, 0, 0, 1);
 }
+/* one face's picture laid on its place in the box's own image (turned or mirrored the way the model has it) */
+function skinPut(x, W, H, art, r) {
+  if (!art || !r) return; const X = r.u0 * W, Y = (1 - r.v1) * H, w = (r.u1 - r.u0) * W, h = (r.v1 - r.v0) * H;
+  x.save(); x.translate(X + (r.flip ? w : 0), Y); x.scale(r.flip ? -1 : 1, 1); if (r.turn) { x.translate(w, 0); x.rotate(Math.PI / 2); x.drawImage(art, 0, 0, h, w); } else x.drawImage(art, 0, 0, w, h); x.restore();
+}
 function skinShelfMap(c) {
   const s = c.shelfSkin; if (!s) return; const R = s.rects, cover = c.faceOut && c.coverTex;
+  if (s.atlas) { s.atlas.dispose(); s.atlas = null; }
   const t = cover ? c.coverTex : c.spineTex, r = cover ? R.front : R.spine; if (!r) return;
   skinFaceMatrix(t, r); s.mats.forEach(m => { if (m.map !== t) { m.map = t; m.color.set('#ffffff'); m.needsUpdate = true; } });
 }
 function skinShelfOff(c) {
   const s = c.shelfSkin; if (!s) return; c.shelfSkin = null;
-  if (s.obj.parent) s.obj.parent.remove(s.obj); s.mats.forEach(m => m.dispose());
+  if (s.obj.parent) s.obj.parent.remove(s.obj); s.mats.forEach(m => m.dispose()); if (s.atlas) s.atlas.dispose();
   [c.spineTex, c.coverTex].forEach(t => { if (t) { t.matrixAutoUpdate = true; t.matrix.identity(); } });
   if (!c.skin) { [c.shell, c.lid, c.spine].forEach(m => { m.visible = true; }); c.dustMeshes.forEach(m => { m.visible = c.g.dust > .01; }); }
 }
@@ -200,11 +206,12 @@ function skinPaint(c, root) {
   const R = root.userData.rects || {}, list = (root.userData.art || []).length ? root.userData.art : [], seen = new Set();
   list.forEach(m => { const mt = Array.isArray(m.material) ? m.material[0] : m.material; if (mt) seen.add(mt); });
   if (!seen.size) return;
-  const W = 1024, H = 1024, cv = mkCanvas(W, H), x = cv.getContext('2d');
+  /* (printed fine, the whole picture is twice as big: its three faces share it) */
+  const W = c.hi && hiK() > 1 ? 2048 : 1024, H = W, cv = mkCanvas(W, H), x = cv.getContext('2d');
   /* what the picture has besides the three faces (the inside of the case) carries the author's sample game: it goes */
   x.fillStyle = mix(c.g.pal[0], '#000000', .35); x.fillRect(0, 0, W, H);
   if (c.coverCanvas) { x.globalAlpha = .28; x.drawImage(c.coverCanvas, 0, 0, W, H); x.globalAlpha = 1; x.fillStyle = hexA(mix(c.g.pal[0], '#000000', .35), .55); x.fillRect(0, 0, W, H); }
-  const put = (art, r) => { if (!art || !r) return; const X = r.u0 * W, Y = (1 - r.v1) * H, w = (r.u1 - r.u0) * W, h = (r.v1 - r.v0) * H; x.save(); x.translate(X + (r.flip ? w : 0), Y); x.scale(r.flip ? -1 : 1, 1); if (r.turn) { x.translate(w, 0); x.rotate(Math.PI / 2); x.drawImage(art, 0, 0, h, w); } else x.drawImage(art, 0, 0, w, h); x.restore(); };
+  const put = (art, r) => skinPut(x, W, H, art, r);
   put(c.coverCanvas, R.front); put(c.backTex && c.backTex.image, R.back); put(c.spineCanvas, R.spine);
   const t = tex(cv); seen.forEach(mt => { mt.map = t; mt.color.set('#ffffff'); mt.needsUpdate = true; });
   if (root.userData.artTex) root.userData.artTex.dispose(); root.userData.artTex = t;

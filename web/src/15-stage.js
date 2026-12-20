@@ -554,8 +554,12 @@ function stageBox(view) {
   if (STAGE.name === 'music') return view === 'console' ? { box: { cx: CAB.x - 14, cy: 52, cz: 34, w: narrow ? 120 : 170, h: narrow ? 190 : 112 }, dir: new V3(0, .34, 1) } : view === 'burn' ? { box: narrow ? { cx: -20, cy: TABLE.top + 26, w: 110, h: 150 } : { cx: -18, cy: TABLE.top + 22, w: 140, h: 76 }, dir: new V3(.02, .2, 1) } : null;
   if (STAGE.name === 'video') return view === 'console' ? { box: { cx: CAB.x, cy: 42, cz: 45, w: narrow ? 120 : 150, h: narrow ? 190 : 150 }, dir: new V3(0, .18, 1) } : null;
   if (STAGE.name === 'tv') {
-    if (view === 'browse') return { box: { cx: clamp(cam.browseX, CAB.x - CAB.w / 2 + 34, CAB.x + CAB.w / 2 - 34), cy: CAB.boards[cam.browseRow || 0] + CAB.rowH / 2, cz: CAB.front - 8, w: narrow ? 50 : 84, h: 36 }, dir: new V3(0, .2, 1) };
+    if (view === 'browse') return { box: { cx: clamp(cam.browseX, CAB.x - CAB.w / 2 + 34, CAB.x + CAB.w / 2 - 34), cy: CAB.boards[cam.browseRow || 0] + CAB.rowH / 2, cz: CAB.front - 8, w: narrow ? 50 : 70, h: 36 }, dir: new V3(0, .2, 1) };
     if (view === 'console') return { box: { cx: CAB.x, cy: 42, cz: 45, w: narrow ? 120 : 150, h: narrow ? 190 : 150 }, dir: new V3(0, .18, 1) };
+    /* close: the cabinet and its two rows of games across the screen, the TV's foot above, the console below */
+    const v = closeView();
+    if (v && v.row === 0) return { box: { cx: closeX(v), cy: CAB.boards[0] + 11, cz: CAB.front - 8, w: v.w, h: 30 }, dir: new V3(0, .12, 1) };
+    if (v) return { box: { cx: closeX(v), cy: narrow ? 40 : 42, cz: CAB.front - 12, w: narrow ? 120 : 166, h: narrow ? 190 : 92 }, dir: new V3(0, .12, 1) };
     /* sitting cross-legged on the rug: the TV at eye height, the cabinet and the console on the rug below */
     return { box: { cx: CAB.x, cy: 50, cz: 25, w: narrow ? 160 : 200, h: narrow ? 230 : 170 }, dir: new V3(0, .1, 1) };
   }
