@@ -33,12 +33,14 @@ let prefetchT = 0;
 function setHovered(c) { if (hovered === c) return; if (hovered) hovered.hoverT = 0; hovered = c; if (c) { c.hoverT = 1; if (kbNav) sfx.tick(); clearTimeout(prefetchT); prefetchT = setTimeout(() => { if (hovered === c) LIB.prefetch(c.g); }, 220); } renderTip(); }
 const tipEl = $('#tip');
 function renderTip() {
+  /* (in the row of covers the name of the game is written under it: 24-flow.js) */
   const c = mode === 'shelf' ? hovered : null;
   if (!c) { tipEl.hidden = true; return; }
   const g = c.g, idle = g.last === null || g.last === undefined ? g.added : g.last;
-  if (g.music) { tipEl.innerHTML = `<b>${esc(g.t)}</b><span>${esc([musicSub(g), g.year, T(DIMS[g.fmt].name)].filter(Boolean).join(' · '))}</span>`; tipEl.hidden = false; placeTip(); return; }
+  if (g.music) { tipEl.innerHTML = `<em>${esc([T(DIMS[g.fmt].name), g.year].filter(Boolean).join(' · '))}</em><b>${esc(g.t)}</b><span>${esc(musicSub(g) || '')}</span>`; tipEl.hidden = false; placeTip(); return; }
   const extra = g.wrapped ? ' · ' + T('precintado') : g.dust > .3 && idle != null ? ' · ' + T('{0} sin tocar', spanText(idle)) : '';
-  tipEl.innerHTML = `<b>${g.favorite ? '<i class="tip-fav" aria-hidden="true">★</i> ' : ''}${esc(g.t)}</b><span>${fmtH(g.hours)} · ${esc(g.status ? TD(g.status) : T('Sin estado'))}${extra}</span>`; tipEl.hidden = false; placeTip();
+  /* a small card: system and format, the name, and how it is going */
+  tipEl.innerHTML = `<em>${esc([g.video ? '' : fmtLabel(g), g.year].filter(Boolean).join(' · '))}</em><b>${g.favorite ? '<i class="tip-fav" aria-hidden="true">★</i> ' : ''}${esc(g.t)}</b><span><i class="tip-dot ${STATUS_CLASS[g.status] || 'st-sin'}" aria-hidden="true"></i>${esc(g.status ? TD(g.status) : T('Sin estado'))} · ${fmtH(g.hours)}${extra}</span>`; tipEl.hidden = false; placeTip();
 }
 const _tipV = new V3();
 function placeTip() {
@@ -49,7 +51,7 @@ function placeTip() {
 }
 function toast(msg, ms = 2800) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), ms); }
 
-function setMode(m) { mode = m; renderMini(); renderBag(); renderFilter(); renderRlBtn(); if (m === 'shelf' && STAGE.dirty) { STAGE.dirty = false; applyStage(curSysKey()); } $('#sysbar').classList.toggle('away', m !== 'shelf'); $('#pills').classList.toggle('away', m !== 'shelf' && m !== 'loading'); renderPrompts(); renderInfo(); renderTip(); $('#play').hidden = m !== 'playing'; if (m !== 'open') hoverPart = null; canvasEl.style.cursor = 'default'; }
+function setMode(m) { mode = m; renderSort(); renderMini(); renderBag(); renderFilter(); renderRlBtn(); renderViewBtns(); if (m === 'shelf' && STAGE.dirty) { STAGE.dirty = false; applyStage(curSysKey()); } $('#sysbar').classList.toggle('away', m !== 'shelf'); $('#pills').classList.toggle('away', m !== 'shelf' && m !== 'loading'); renderPrompts(); renderInfo(); renderTip(); $('#play').hidden = m !== 'playing'; if (m !== 'open') hoverPart = null; canvasEl.style.cursor = 'default'; }
 const btn = (k, label, a, primary) => `<button class="pbtn${primary ? ' primary' : ''}" type="button" data-act="${a}"><kbd>${k}</kbd>${label}</button>`;
 function tearHintText(c) { return c.tear > .05 ? T('Precinto {0} % · sigue tirando', Math.round(100 * c.tear / c.L)) : T('Arrastra la lengüeta roja para quitar el precinto'); }
 function renderPrompts() {
@@ -57,14 +59,15 @@ function renderPrompts() {
   if (mode === 'shelf') {
     const gr = groups[curGroup], np = gr ? gr.pages.length : 1;
     if (np > 1) h += `<div class="pager"><button class="pbtn icon" type="button" data-act="prevPage" aria-label="${T('Página anterior')}"${curPage === 0 ? ' disabled' : ''}>‹</button><span class="pg">${curPage + 1} / ${np}</span><button class="pbtn next" type="button" data-act="nextPage"${curPage >= np - 1 ? ' disabled' : ''}>${T('Siguiente')} <i aria-hidden="true">›</i></button></div>`;
-    h += SHOW.on ? `<span class="hint">${T('Escaparate · pulsa cualquier tecla para volver')}</span>` : coarse ? `<span class="hint">${T('Toca un lomo para sacar el juego')}</span>` : isRooms() ? `<span class="hint">${T('Clic en un lomo')} · <kbd>←</kbd><kbd>→</kbd> ${T('recorrer')} · <kbd>Q</kbd><kbd>E</kbd> ${T('sistemas')} · <kbd>Z</kbd><kbd>C</kbd> ${T('estantes')} · <kbd>${T('Intro')}</kbd> ${T('sacar')}</span>` : `<span class="hint">${T('Clic en un lomo')} · <kbd>←</kbd><kbd>→</kbd> ${T('recorrer')} · <kbd>Q</kbd><kbd>E</kbd> ${T('estantes')} · <kbd>${T('Intro')}</kbd> ${T('sacar')}</span>`;
+    h += SHOW.on ? `<span class="hint">${T('Escaparate · pulsa cualquier tecla para volver')}</span>` : coarse ? `<span class="hint">${T(frontView() ? 'Toca una caja para sacar el juego' : 'Toca un lomo para sacar el juego')}</span>` : isRooms() ? `<span class="hint">${T(frontView() ? 'Clic en una caja' : 'Clic en un lomo')} · <kbd>←</kbd><kbd>→</kbd> ${T('recorrer')} · <kbd>Q</kbd><kbd>E</kbd> ${T('sistemas')} · <kbd>Z</kbd><kbd>C</kbd> ${T('estantes')} · <kbd>${T('Intro')}</kbd> ${T('sacar')}</span>` : `<span class="hint">${T(frontView() ? 'Clic en una caja' : 'Clic en un lomo')} · <kbd>←</kbd><kbd>→</kbd> ${T('recorrer')} · <kbd>Q</kbd><kbd>E</kbd> ${T('estantes')} · <kbd>${T('Intro')}</kbd> ${T('sacar')}</span>`;
   }
   if (mode === 'inspect' && active) {
     if (active.wrap) {
       if (prefs.seal !== 'auto') h += `<span class="hint tear" id="tearHint">${tearHintText(active)}</span>`;
       if (prefs.seal !== 'manual') h += btn(T('Intro'), prefs.seal === 'auto' ? T('Abrir la caja') : T('Quitar precinto'), 'unwrap', true);
-    } else h += btn(T('Intro'), T('Abrir la caja'), 'open', true);
-    h += btn('F', active.flipT ? T('Ver portada') : T('Ver contraportada'), 'flip') + btn('Esc', T('Devolver'), 'back');
+    } else h += btn(T('Intro'), T('Abrir la caja'), 'open');
+    if (!active.g.video && !active.g.music) h = btn('P', T('Jugar'), 'play', true) + h;
+    h += btn('F', active.flipT ? T('Ver portada') : T('Ver contraportada'), 'flip') + `<span class="pstep">${btn('←', T('Anterior'), 'prevHeld')}${btn('→', T('Siguiente'), 'nextHeld')}</span>` + btn('Esc', T('Devolver'), 'back');
   }
   if (mode === 'open' && active.g.video) h = (active.multi ? `<span class="hint">${T(active.multi.kind === 'tape' ? 'Elige una cinta' : 'Elige un disco')} · <kbd>←</kbd><kbd>→</kbd> ${T('más capítulos')} · <kbd>↑</kbd><kbd>↓</kbd> ${T('elegir')}</span>` + btn(T('Intro'), T('Ver este'), 'insert', true) : btn(T('Intro'), mediaT(active.g, 'Meter el disco'), 'insert', true)) + btn('Esc', T('Cerrar la caja'), 'close');
   else if (mode === 'open') h = btn('M', T('Leer el manual'), 'manual') + btn(T('Intro'), mediaT(active.g, active.g.real && !active.g.installed ? 'Meter el disco (instalar)' : 'Meter el disco'), 'insert', true) + btn('Esc', T('Cerrar la caja'), 'close');
@@ -73,12 +76,13 @@ function renderPrompts() {
   if (mode === 'roulette') h = rlPrompts();
   /* the showcase has its own line, whatever it is holding */
   if (SHOW.on && mode !== 'shelf') h = `<span class="hint">${T('Escaparate · pulsa cualquier tecla para volver')}</span>`;
-  el.innerHTML = h;
+  /* one bar for all of them, whatever they are: keys and what they do */
+  el.innerHTML = h ? `<div class="pbar">${h}</div>` : '';
   if (typeof renderEpBar === 'function') renderEpBar();
 }
 $('#prompts').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && !b.disabled) { sfx.init(); doAct(b.dataset.act); } });
 function doAct(a) {
-  const fns = { flip: flipCase, open: openCase, unwrap: unwrapAction, back: putBack, manual: openManual, insert: insertDisc, close: () => closeCase(false), quit: () => closeGame(PLAYNITE && PN_STATE.running && !PN_STATE.waiting ? { keepRunning: true } : {}), prevPage: () => setPage(curPage - 1), nextPage: () => setPage(curPage + 1), prevShelf: () => setGroup(curGroup - 1), nextShelf: () => setGroup(curGroup + 1), rlSpin, rlGo, rlBack: closeRoulette };
+  const fns = { rlDrop: () => rlDrop(), play: playNow, prevHeld: () => stepHeld(-1), nextHeld: () => stepHeld(1), flip: flipCase, open: openCase, unwrap: unwrapAction, back: putBack, manual: openManual, insert: insertDisc, close: () => closeCase(false), quit: () => closeGame(PLAYNITE && PN_STATE.running && !PN_STATE.waiting ? { keepRunning: true } : {}), prevPage: () => setPage(curPage - 1), nextPage: () => setPage(curPage + 1), prevShelf: () => setGroup(curGroup - 1), nextShelf: () => setGroup(curGroup + 1), rlSpin, rlGo, rlBack: closeRoulette };
   if (fns[a]) fns[a](); else if (a[0] === 'm') musicAct(a);
 }
 
@@ -170,9 +174,10 @@ function refreshStage() { if (!isRooms()) return; if (mode === 'shelf' && !busy)
 /* ---------- inspect card: status and categories ---------- */
 function renderInfo(force) {
   const el = $('#info'), tab = $('#infoTab'), show = active && (cam.view === 'shelf' || cam.view === 'browse') && !['shelf', 'loading', 'manual'].includes(mode);
-  if (!show) { el.hidden = true; tab.hidden = true; lastInfoKey = ''; infoEdit = false; infoOpen = false; newStatus = false; return; }
+  if (!show) { el.hidden = true; tab.hidden = true; lastInfoKey = ''; infoEdit = false; infoOpen = false; newStatus = false; cardSpaceW = 0; return; }
   placeCard();
-  if (prefs.card === 'hide') { el.hidden = true; lastInfoKey = ''; tab.hidden = false; tab.innerHTML = `<span>${T('Ficha')}</span><b>${esc(active.g.t)}</b><i aria-hidden="true">▾</i>`; return; }
+  if (prefs.card === 'hide') { el.hidden = true; lastInfoKey = ''; cardSpaceW = 0; tab.hidden = false; tab.innerHTML = `<span>${T('Ficha')}</span><b>${esc(active.g.t)}</b><i aria-hidden="true">▾</i>`; return; }
+  if (el.hidden) requestAnimationFrame(measureCard);
   tab.hidden = true;
   if (active.g.music) { const g = active.g, mk = ['m', g.id, g.fmt, BAG.length, BAG.map(t => t.id).join(',').length].join('|'); el.hidden = false; if (!force && mk === lastInfoKey) return; lastInfoKey = mk; el.classList.add('open'); renderMusicInfo(el, g); return; }
   if (active.g.video) { const g = active.g, s = seasonOf(g), vk = ['v', g.id, g.fmt, g.seasonIdx, g.seasons ? g.seasons.length : 0, s && s.eps ? s.eps.length : -1, g.pos, g.played].join('|'); el.hidden = false; if (!force && vk === lastInfoKey) return; lastInfoKey = vk; el.classList.add('open'); renderVideoInfo(el, g); return; }
@@ -183,18 +188,57 @@ function renderInfo(force) {
   const note = T(PLAYNITE ? 'Los cambios se guardan en Playnite al momento.' : 'Si cambias el estado, al devolverlo irá a ese estante.');
   const statuses = g.status && !STATUSES.includes(g.status) ? [g.status, ...STATUSES] : STATUSES;
   el.classList.toggle('open', infoOpen);
-  el.innerHTML = `<div class="info-bar"><button type="button" class="info-more" data-more="1" aria-expanded="${infoOpen}">${infoOpen ? T('Menos') : T('Estado y categorías')}</button><button type="button" class="info-hide" data-hide="1" aria-label="${T('Ocultar la ficha')}" title="${T('Ocultar la ficha')} (I) · ${T('Arrastra para moverla')}">${T('Ocultar')} <i aria-hidden="true">▴</i></button></div><div class="eyebrow">${esc([g.genre, g.year, g.real ? g.plat : T(DIMS[g.fmt].name)].filter(Boolean).join(' · '))}</div><div class="info-title"><h2>${esc(g.t)}</h2><button type="button" class="fav-btn" data-fav="1" aria-pressed="${!!g.favorite}" aria-label="${T('Favorito')}" title="${T(g.favorite ? 'Quitar de favoritos' : 'Marcar como favorito')}">${g.favorite ? '★' : '☆'}</button></div>
-    <dl><dt>${T('Jugado')}</dt><dd>${fmtH(g.hours)}${g.sessions ? ' · ' + T(g.sessions === 1 ? '{0} vez' : '{0} veces', g.sessions) : ''}</dd><dt>${T('Última vez')}</dt><dd>${lastText(g.last)}</dd>${g.ach[1] ? `<dt>${T('Logros')}</dt><dd>${T('{0} de {1}', g.ach[0], g.ach[1])}</dd>` : ''}<dt>${T('Polvo')}</dt><dd>${dustTxt}${g.dust > .04 && idle != null ? ' · ' + T('{0} sin tocar', spanText(idle)) : ''}</dd></dl>
-    <div class="frow"><label for="stSel">${T('Estado')}</label><span class="pill ${STATUS_CLASS[g.status] || 'st-sin'}" aria-hidden="true"></span><select id="stSel">${g.status ? '' : `<option value="" selected>${T('Sin estado')}</option>`}${statuses.map(s => `<option value="${esc(s)}"${s === g.status ? ' selected' : ''}>${esc(TD(s))}</option>`).join('')}<option value="__new">+ ${T('Nuevo estado…')}</option></select></div>
+  /* the card, top to bottom: what the game is and how it is going, the way to play it, a few numbers,
+     what it is about, the pictures of its case, and everything that edits it folded at the end */
+  const sel = `<select id="stSel" aria-label="${T('Estado')}">${g.status ? '' : `<option value="" selected>${T('Sin estado')}</option>`}${statuses.map(s => `<option value="${esc(s)}"${s === g.status ? ' selected' : ''}>${esc(TD(s))}</option>`).join('')}<option value="__new">+ ${T('Nuevo estado…')}</option></select>`;
+  const meta = [g.genre, g.dev, g.players].filter(Boolean).join(' · ');
+  const third = g.ach[1] ? `<div><b>${g.ach[0]}<i> / ${g.ach[1]}</i></b><span class="ic-bar"><i style="width:${Math.round(100 * g.ach[0] / g.ach[1])}%"></i></span><span>${T('Logros')}</span></div>` : `<div><b>${dustTxt}</b><span>${T('Polvo')}${g.dust > .04 && idle != null ? ' · ' + T('{0} sin tocar', spanText(idle)) : ''}</span></div>`;
+  const lead = g.sum || '', more = (g.descText || g.desc || '').trim();
+  const canPlay = !g.video && !g.music;
+  el.innerHTML = `<div class="info-bar"><button type="button" class="info-hide" data-hide="1" aria-label="${T('Ocultar la ficha')}" title="${T('Ocultar la ficha')} (I) · ${T('Arrastra para moverla')}">${T('Ocultar')} <i aria-hidden="true">▴</i></button></div>
+    <div class="eyebrow">${esc([g.real ? fmtLabel(g) : T(DIMS[g.fmt].name), g.year].filter(Boolean).join(' · '))}</div>
+    <div class="info-title"><h2>${esc(g.t)}</h2><button type="button" class="fav-btn" data-fav="1" aria-pressed="${!!g.favorite}" aria-label="${T('Favorito')}" title="${T(g.favorite ? 'Quitar de favoritos' : 'Marcar como favorito')}">${g.favorite ? '★' : '☆'}</button></div>
+    ${meta ? `<p class="ic-meta">${esc(meta)}</p>` : ''}
+    <div class="ic-status"><i class="tip-dot ${STATUS_CLASS[g.status] || 'st-sin'}" aria-hidden="true"></i>${sel}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    ${newStatus ? `<form class="cat-new st-new"><input id="stNew" type="text" placeholder="${T('Nombre del estado nuevo')}" maxlength="40" autocomplete="off"><button type="submit">${T('Crear')}</button></form>` : ''}
+    ${canPlay ? `<div class="ic-acts"><button type="button" class="ic-play" data-play="1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg>${T('Jugar')}<kbd>P</kbd></button><button type="button" class="ic-open" data-open="1">${T(g.wrapped && prefs.seal !== 'auto' ? 'Quitar precinto' : 'Abrir la caja')}<kbd>${T('Intro')}</kbd></button></div>` : ''}
+    <div class="ic-stats"><div><b>${fmtH(g.hours)}</b><span>${g.sessions ? T(g.sessions === 1 ? '{0} vez' : '{0} veces', g.sessions) : T('Jugado')}</span></div><div><b>${esc(g.last == null ? T('Nunca') : g.last < 2 ? lastText(g.last) : spanText(g.last))}</b><span>${T(g.last == null || g.last < 2 ? 'Última vez' : 'desde la última vez')}</span></div>${third}</div>
+    ${lead || more ? `<div class="ic-desc">${lead ? `<p class="lead">${esc(lead)}</p>` : ''}${more && more !== lead ? `<p class="more">${esc(more)}</p><button type="button" data-desc="1">${T('Leer más')}</button>` : ''}</div>` : ''}
+    ${boxTiles(g)}
+    <button type="button" class="ic-edit" data-more="1" aria-expanded="${infoOpen}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span><b>${T('Editar la ficha')}</b><small>${T(PLAYNITE && g.real ? 'Formato, plataforma, instalación, manual y categorías' : 'Formato y categorías')}</small></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    ${infoOpen ? `<div class="ic-edit-body">
     <div class="frow"><label for="fmtSel">${T('Formato')}</label><span class="fmt-ico" aria-hidden="true">${FMT_ICON[g.fmt] || ''}</span><select id="fmtSel"${fmtLocked(g) ? ' disabled' : ''}>${GAME_FMTS.map(f => `<option value="${f}"${f === g.fmt ? ' selected' : ''}>${esc(T(DIMS[f].name))}</option>`).join('')}</select></div>
     ${platRow(g)}
-    ${gameActs(g)}
     ${fmtLocked(g) ? `<p class="fmt-lock">${T('El original de {0}. Se puede cambiar en Ajustes → Formato en consolas.', esc(g.platFull || g.plat))}</p>` : ''}
-    ${newStatus ? `<form class="cat-new st-new"><input id="stNew" type="text" placeholder="${T('Nombre del estado nuevo')}" maxlength="40" autocomplete="off"><button type="submit">${T('Crear')}</button></form>` : ''}
+    ${gameActs(g)}
     <div class="cats"><span class="lbl">${T('Categorías')}</span><div class="chips">${g.cats.length ? g.cats.map(c => `<span class="chip">${esc(TD(c))}</span>`).join('') : `<em>${T('Ninguna')}</em>`}<button type="button" class="chip add" data-edit="1">${infoEdit ? T('Listo') : '+ ' + T('Categorías')}</button></div></div>
     ${infoEdit ? `<div class="cat-edit">${prefs.cats.map(c => `<label><input type="checkbox" data-catbox="${esc(c)}"${g.cats.includes(c) ? ' checked' : ''}><span>${esc(TD(c))}</span></label>`).join('')}
       <form class="cat-new"><input id="catNew" type="text" placeholder="${T('Nueva categoría')}" maxlength="40" autocomplete="off"><button type="submit">${T('Añadir')}</button></form></div>` : ''}
-    <p class="note">${note}</p>`;
+    <p class="note">${note}</p></div>` : ''}`;
+}
+/* the case's pictures as small tiles: the ones it has, and a dashed one for each that is missing. A click
+   chooses a picture for that part; the cross takes it away; Buscar lo que falta looks them up in LaunchBox */
+const thumbs = new Map();
+function partThumb(g, kind) {
+  const im = artPart(g, kind) || (kind === 'front' ? g.coverSmall || g.cover || (active && active.g === g && active.coverCanvas) : null); if (!im) return null;
+  const key = g.id + '|' + kind + '|' + (g.scanKey || '') + '|' + (artPart(g, kind) ? 'scan' : 'cover');
+  if (thumbs.has(key)) return thumbs.get(key);
+  let url = null; try { const w = 96, h = Math.max(1, Math.round(w * imgH(im) / Math.max(1, imgW(im)))), c = mkCanvas(w, Math.min(h, 240)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); url = c.toDataURL('image/jpeg', .75); } catch (e) { }
+  if (thumbs.size > 60) thumbs.delete(thumbs.keys().next().value); thumbs.set(key, url); return url;
+}
+function boxTiles(g) {
+  if (!PLAYNITE || !g.real || g.video || g.music) return '';
+  const art = g.scans || {}, med = mediaOf(g), full = !!art.full;
+  const parts = [['front', T('Portada')], ['back', T('Contraportada')], ['spine', T('Lomo')]];
+  if (med === 'disc' || med === 'cart') parts.push(['disc', med === 'cart' ? T('Etiqueta') : T('Disco')]);
+  if (DIMS[g.fmt].man && DIMS[g.fmt].man[0]) parts.push(['manual', T('Manual')]);
+  const has = k => !!art[k] || (full && ['front', 'back', 'spine'].includes(k)) || (k === 'front' && g.hasCover);
+  const n = parts.filter(([k]) => has(k)).length;
+  const tile = ([k, label]) => { const on = has(k), own = !!art[k], src = on ? partThumb(g, k) : null;
+    return `<div class="ic-tile-wrap"><button type="button" class="ic-tile${on ? '' : ' miss'}" data-art="${k}" title="${esc(T(on ? 'Cambiar' : 'Añadir') + ': ' + label)}"><span class="pic"${src ? ` style="background-image:url('${src}')"` : ''}>${on ? '' : '+'}</span>${label}</button>${own ? `<button type="button" class="x" data-artx="${k}" aria-label="${esc(T('Quitar') + ': ' + label)}" title="${esc(T('Quitar'))}">×</button>` : ''}</div>`; };
+  return `<section class="ic-box"><div class="ic-box-h"><h3>${T('La caja')}</h3><span>${T('{0} DE {1}', n, parts.length)}</span><button type="button" data-lb="1" title="${esc(T('Contraportada, lomo y disco de la base de datos de LaunchBox'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18" fill="none" stroke="currentColor" stroke-width="2"/></svg>${T(n < parts.length ? 'Buscar lo que falta' : 'Buscar en internet')}</button></div>`
+    + `<div class="ic-tiles" style="--n:${parts.length}">${parts.map(tile).join('')}</div>`
+    + `<div class="ic-links"><button type="button" data-art="full">${T(full ? 'Cambiar el escaneo completo' : 'Añadir un escaneo completo')}</button>${full ? `<button type="button" data-artx="full">${T('Quitar el escaneo completo')}</button>` : ''}${g.hasCover || Object.keys(art).length ? `<button type="button" data-fit="1">${T('Ajustar encuadre')}</button>` : ''}</div></section>`;
 }
 /* the platform Playnite has the game on, when it has it wrong: the game moves to that system's room */
 function platRow(g) {
@@ -215,13 +259,13 @@ function gameActs(g) {
   const b = (act, label, tip) => `<button type="button" class="gact" data-gact="${act}"${tip ? ` title="${esc(tip)}"` : ''}>${label}</button>`, mark = T('Solo cambia lo que Playnite tiene apuntado: no instala ni borra nada.');
   return `<div class="acts"><span class="lbl">${T('Instalación')}</span><div class="act-row"><span class="inst ${g.installed ? 'on' : ''}">${T(g.installed ? 'Instalado' : 'Sin instalar')}</span>`
     + (g.installed ? b('uninstall', T('Desinstalar')) + b('folder', T('Abrir carpeta')) + b('markOff', T('Marcar como no instalado'), mark) : b('install', T('Instalar')) + b('markOn', T('Marcar como instalado'), mark))
-    + b('reveal', T('Ver en Playnite')) + `</div></div>` + artActs(g) + manualActs(g);
+    + b('reveal', T('Ver en Playnite')) + `</div></div>` + manualActs(g);
 }
 /* real pictures for the case: a full scan, or the back, the spine and the disc one by one */
 function artActs(g) {
   const art = g.scans || {}, med = mediaOf(g), disc = med === 'cart' ? T('Etiqueta') : med === 'disc' ? T('Disco') : '';
   const one = (k, label) => art[k] ? `<button type="button" class="gact on" data-art="${k}" title="${esc(T('Cambiar'))}">✓ ${label}</button><button type="button" class="gact x" data-artx="${k}" aria-label="${esc(T('Quitar') + ': ' + label)}" title="${esc(T('Quitar'))}">×</button>` : `<button type="button" class="gact" data-art="${k}">+ ${label}</button>`;
-  return `<div class="acts"><span class="lbl">${T('Imágenes de la caja')}</span><div class="act-row">${one('full', T('Escaneo completo'))}${one('front', T('Portada'))}${one('back', T('Contraportada'))}${one('spine', T('Lomo'))}${disc ? one('disc', disc) : ''}${DIMS[g.fmt].man && DIMS[g.fmt].man[0] ? one('manual', T('Manual')) : ''}${g.hasCover || Object.keys(art).length ? `<button type="button" class="gact fit" data-fit="1">${T('Ajustar encuadre')}</button>` : ''}</div>`
+  return `<div class="acts"><span class="lbl">${T('Imágenes de la caja')}</span><div class="act-row">${one('full', T('Escaneo completo'))}${one('front', T('Portada'))}${one('back', T('Contraportada'))}${one('spine', T('Lomo'))}${disc ? one('disc', disc) : ''}${DIMS[g.fmt].man && DIMS[g.fmt].man[0] ? one('manual', T('Manual')) : ''}${g.hasCover || Object.keys(art).length ? `<button type="button" class="gact fit" data-fit="1">${T('Ajustar encuadre')}</button>` : ''}<button type="button" class="gact lb" data-lb="1" title="${esc(T('Contraportada, lomo y disco de la base de datos de LaunchBox'))}">${T('Buscar en internet')}</button></div>`
     + `<p class="art-note">${T('Escaneos reales de tu copia: el completo es contraportada, lomo y portada en una sola imagen; Manual es la portada del manual. Se guardan en la carpeta de metadatos del juego. Si una imagen se corta o se pasa, Ajustar encuadre.')}</p></div>`;
 }
 /* the picture chosen for a part: made no bigger than it needs to be, then handed to the extension to keep */
@@ -265,13 +309,17 @@ $('#info').addEventListener('change', e => {
 });
 $('#info').addEventListener('click', e => {
   if (!active) return;
-  if (e.target.closest('[data-more]')) { infoOpen = !infoOpen; renderInfo(true); return; }
+  if (e.target.closest('[data-more]')) { infoOpen = !infoOpen; renderInfo(true); sfx.tick(); return; }
+  if (e.target.closest('[data-play]')) { sfx.init(); playNow(); return; }
+  if (e.target.closest('[data-open]')) { sfx.init(); openCase(); return; }
+  const dm = e.target.closest('[data-desc]'); if (dm) { const d = dm.closest('.ic-desc'); d.classList.toggle('open'); dm.textContent = T(d.classList.contains('open') ? 'Leer menos' : 'Leer más'); return; }
   if (e.target.closest('[data-hide]')) { setCard('hide'); return; }
   /* the star: Playnite's own favourite mark; the game gains (or leaves) the Favourites shelf when it goes back */
   if (e.target.closest('[data-fav]')) { const g = active.g; g.favorite = !g.favorite; gameChanged(active, ['favorite'], true); sfx.tick(); toast(T(g.favorite ? 'Favorito: tiene su estante, «★ Favoritos»' : 'Ya no es favorito'), 2200); const b = $('#info .fav-btn'); if (b) b.focus({ preventScroll: true }); return; }
   const ga = e.target.closest('[data-gact]'); if (ga) { gameAct(active.g, ga.dataset.gact); return; }
   const ar = e.target.closest('[data-art]'); if (ar && PLAYNITE) { pickArt(ar.dataset.art); return; }
   if (e.target.closest('[data-fit]') && PLAYNITE) { openFit(active.g); return; }
+  if (e.target.closest('[data-lb]') && PLAYNITE) { lbOpen(active.g); return; }
   const mb = e.target.closest('[data-manual]'); if (mb && PLAYNITE) { if (MOCK && mb.dataset.manual === 'pick') { const f = $('#manualFile'); f.value = ''; f.click(); } else LIB.send('manual', { id: active.g.id, act: mb.dataset.manual }); return; }
   const ax = e.target.closest('[data-artx]'); if (ax && PLAYNITE) { LIB.send('setArt', { id: active.g.id, kind: ax.dataset.artx, data: '' }); return; }
   if (e.target.closest('[data-edit]')) { infoEdit = !infoEdit; renderInfo(true); if (infoEdit) { const i = $('#catNew'); if (i && !coarse) i.focus(); } }
@@ -329,6 +377,16 @@ function swapCaseTo(c0, change, sayFormat) {
     toast(sayFormat || !g.video ? T('Ahora es: {0}', T(DIMS[fmt].name)) : (seasonOf(g) ? seasonOf(g).name : g.t), 2200);
   });
 }
+/* how much of the window the card takes, for the case in your hands to keep out of its way: positive when the card is
+   on the right (where it lives), negative when it was dragged to the left, 0 when it is folded or in the middle */
+let cardSpaceW = 0;
+function cardSpace() { return cardSpaceW; }
+function measureCard() {
+  const el = $('#info'); if (!el || el.hidden) { cardSpaceW = 0; return; }
+  const r = el.getBoundingClientRect(); if (!r.width) { cardSpaceW = 0; return; }
+  if (r.left > innerWidth * .5) cardSpaceW = innerWidth - r.left + 16; else if (r.right < innerWidth * .5) cardSpaceW = -(r.right + 16); else cardSpaceW = 0;
+}
+window.addEventListener('resize', () => requestAnimationFrame(measureCard));
 /* the card can be dragged by its top bar anywhere on screen; the place is remembered (double click: back home) */
 function placeCard() {
   const el = $('#info'), tab = $('#infoTab'), p = prefs.cardPos;
@@ -344,8 +402,8 @@ $('#info').addEventListener('pointermove', e => {
   if (!cardDrag) return; const el = $('#info'), w = el.offsetWidth, h = el.offsetHeight;
   el.style.left = clamp(e.clientX - cardDrag.dx, 8, innerWidth - w - 8) + 'px'; el.style.top = clamp(e.clientY - cardDrag.dy, 8, innerHeight - Math.min(h, 80)) + 'px';
 });
-$('#info').addEventListener('pointerup', () => { if (!cardDrag) return; cardDrag = null; const r = $('#info').getBoundingClientRect(); prefs.cardPos = { x: r.left / innerWidth, y: r.top / innerHeight }; savePrefs(); placeCard(); });
-$('#info').addEventListener('dblclick', e => { if (e.target.closest('.info-bar') && !e.target.closest('button')) { prefs.cardPos = null; savePrefs(); placeCard(); } });
+$('#info').addEventListener('pointerup', () => { if (!cardDrag) return; cardDrag = null; const r = $('#info').getBoundingClientRect(); prefs.cardPos = { x: r.left / innerWidth, y: r.top / innerHeight }; savePrefs(); placeCard(); measureCard(); });
+$('#info').addEventListener('dblclick', e => { if (e.target.closest('.info-bar') && !e.target.closest('button')) { prefs.cardPos = null; savePrefs(); placeCard(); measureCard(); } });
 function setCard(v) { prefs.card = v; savePrefs(); lastInfoKey = ''; renderInfo(true); sfx.tick(); if (v === 'show') { const b = $('#info .info-hide'); if (b && !coarse) b.focus(); } else $('#infoTab').focus(); }
 $('#infoTab').addEventListener('click', () => setCard('show'));
 
@@ -406,11 +464,30 @@ $('#ugcFile').addEventListener('change', async e => {
   catch (err) { console.error(err); toast(T(err && err.message ? err.message : 'No se ha podido leer el .ugc', err && err.arg), 5000); }
   renderUgcList();
 });
+/* the sections of the settings: name and what they are about */
+const SET_SECS = {
+  shelf: ['Estantería', 'Cómo se reparten, se ordenan y se miran los juegos.'],
+  cases: ['Cajas', 'Cómo son las cajas y de dónde salen sus imágenes.'],
+  play: ['Al jugar', 'Qué pasa al sacar un juego y al terminar la partida.'],
+  room: ['Sala', 'La habitación: el ambiente, la luz, el sonido y el escaparate.'],
+  music: ['Música', 'En qué formato llega cada disco y cómo suena.'],
+  emuvr: ['EmuVR', 'Modelos de EmuVR para las consolas, las cajas y la decoración.'],
+  gfx: ['Gráficos', 'Nitidez y rendimiento.']
+};
+function closeSettings() { setPop.hidden = true; setBtn.setAttribute('aria-expanded', 'false'); }
 function renderSettings() {
-  const hasMusic = GAMES.some(g => g.music); if (prefs.setTab === 'music' && !hasMusic) prefs.setTab = 'general';
+  /* (what the database of pictures from the internet is up to: 46-lookup.js) */
+  if (PLAYNITE && !setPop.hidden) { lbStatusNote(); lbAskStatus(); }
+  const hasMusic = GAMES.some(g => g.music);
+  if (!SET_SECS[prefs.setTab] || (prefs.setTab === 'music' && !hasMusic)) prefs.setTab = 'shelf';
   $('#tabMusic').hidden = !hasMusic;
-  setPop.querySelectorAll('[data-tab-btn]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tabBtn === prefs.setTab)));
-  setPop.querySelectorAll('[data-tab]').forEach(r => { r.hidden = r.dataset.tab !== prefs.setTab; });
+  /* a search looks through every section; without one, the section chosen on the left */
+  const q = norm(($('#setFind').value || '').trim());
+  setPop.querySelectorAll('[data-tab-btn]').forEach(b => b.setAttribute('aria-selected', String(!q && b.dataset.tabBtn === prefs.setTab)));
+  let shown = 0;
+  setPop.querySelectorAll('[data-tab]').forEach(r => { r.hidden = q ? r.classList.contains('set-foot') || !norm(r.textContent).includes(q) || (r.dataset.tab === 'music' && !hasMusic) : r.dataset.tab !== prefs.setTab; if (!r.hidden) shown++; });
+  const sec = SET_SECS[prefs.setTab]; $('#setTitle').textContent = q ? T('Resultados') : T(sec[0]); $('#setSub').textContent = q ? '' : T(sec[1]);
+  $('#setNone').hidden = !q || shown > 0;
   const mv = $('#mvolRange'); if (mv) { mv.value = prefs.mvol; $('#mvolVal').textContent = prefs.mvol + ' %'; }
   renderUgcList(); renderDecoList(); const vr = $('#volRange'); if (vr) { vr.value = prefs.vol; $('#volVal').textContent = prefs.vol + ' %'; } setPop.querySelectorAll('[data-pref]').forEach(seg => seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(prefs[seg.dataset.pref] === b.dataset.v)))); renderRoomPick(); gfxNote(); }
 function renderRoomPick() {
@@ -427,14 +504,16 @@ async function switchRoom(name) {
   toast(T('Ambiente: {0}', T(ROOMS[name].name)), 1800);
 }
 $('#roomPick').addEventListener('click', e => { const b = e.target.closest('[data-room]'); if (b) switchRoom(b.dataset.room); });
-setBtn.addEventListener('click', () => { setPop.hidden = !setPop.hidden; setBtn.setAttribute('aria-expanded', String(!setPop.hidden)); renderSettings(); });
+setBtn.addEventListener('click', () => { setPop.hidden = !setPop.hidden; setBtn.setAttribute('aria-expanded', String(!setPop.hidden)); renderSettings(); if (!setPop.hidden && !coarse) { const t = setPop.querySelector('[aria-selected="true"]'); if (t) t.focus({ preventScroll: true }); } });
+$('#setFind').addEventListener('input', () => { renderSettings(); $('.set-main').scrollTop = 0; });
+$('#setClose').addEventListener('click', () => { closeSettings(); setBtn.focus(); });
 setPop.addEventListener('input', e => {
   if (e.target.id === 'mvolRange') { MPLAY.setVol(+e.target.value); $('#mvolVal').textContent = prefs.mvol + ' %'; }
   if (e.target.id === 'volRange') { prefs.vol = +e.target.value; sfx.setVolume(prefs.vol / 100); $('#volVal').textContent = prefs.vol + ' %'; savePrefs(); if (trailer.video) trailer.video.volume = trailerVolume(); }
 });
 setPop.addEventListener('change', e => { if (e.target.id === 'volRange') sfx.tick(); });
 setPop.addEventListener('click', e => {
-  const tb = e.target.closest('[data-tab-btn]'); if (tb) { prefs.setTab = tb.dataset.tabBtn; savePrefs(); renderSettings(); sfx.tick(); return; }
+  const tb = e.target.closest('[data-tab-btn]'); if (tb) { prefs.setTab = tb.dataset.tabBtn; $('#setFind').value = ''; savePrefs(); renderSettings(); $('.set-main').scrollTop = 0; sfx.tick(); return; }
   const all = e.target.closest('[data-all]'); if (all) { setMusicBulk(['album', 'playlist', 'song'], all.dataset.all); sfx.tick(); return; }
   const b = e.target.closest('button[data-v]'); if (!b) return; const k = b.closest('[data-pref]').dataset.pref; if (prefs[k] === b.dataset.v) return; prefs[k] = b.dataset.v; savePrefs(); renderSettings();
   if (k === 'light') applyLight(prefs.light);
@@ -443,8 +522,11 @@ setPop.addEventListener('click', e => {
   if (k === 'trailer') { if (active && (mode === 'inspect' || mode === 'open')) { stopTrailer(); startTrailer(active); } }
   if (k === 'layout') setLayout(prefs.layout);
   if (k === 'seal') renderPrompts();
+  if (k === 'shelfView') { cam.panX = null; if (cam.view === 'shelf') setView('shelf'); }
+  if (k === 'face') faceChanged();
+  if (k === 'spine') { for (const c of caseById.values()) if (!c.disposed && c.g.real) c.refreshSpine(); if (prefs.spine !== 'plain') LIB.pageShown(navOrder.map(c => c.g)); }
   if (k === 'fmtCon') { GAMES.forEach(resolveFmt); if (active) renderInfo(true); relayout({ full: true }); }
-  if (k === 'sort') relayout({ full: true });
+  if (k === 'sort') { relayout({ full: true }); renderSort(); }
   if (k === 'mfAlb' || k === 'mfPl' || k === 'mfSong') setMusicBulk([{ mfAlb: 'album', mfPl: 'playlist', mfSong: 'song' }[k]], prefs[k]);
   if (k === 'mixFmt') renderBag();
   if (k === 'group') { prefs.shelf = '__all'; savePrefs(); relayout({ full: true, reset: true }); }
@@ -476,6 +558,44 @@ function renderFilterPop() {
   $('#filterPop').innerHTML = ch.slice(0, 3).map(item).join('') + (PRESETS.length ? `<div class="pop-title">${T('Filtros de Playnite')}</div>` + ch.slice(3).map(item).join('') : PLAYNITE ? `<p class="filter-note">${T('Los filtros que guardes en Playnite aparecerán aquí.')}</p>` : '');
 }
 function closeFilterPop() { $('#filterPop').hidden = true; $('#filterBtn').setAttribute('aria-expanded', 'false'); }
+/* the view: the cases side on with their spines out, or all of them face-out like in a shop (G, X on the pad) */
+function renderViewBtns() {
+  const el = $('#views'); if (!el) return;
+  el.hidden = isRooms() && (curSysKey() === 'VIDEO' || curSysKey() === 'MUSIC');
+  const ok = (mode === 'shelf' || mode === 'loading') && !DECO.on;
+  el.querySelectorAll('[data-face]').forEach(b => { b.setAttribute('aria-pressed', String((prefs.face === 'front') === (b.dataset.face === 'front'))); b.disabled = !ok; });
+}
+/* laid out again on the same game: the one under the mouse or the pad, else the first of the page */
+async function faceChanged() {
+  renderViewBtns(); if (mode !== 'shelf' || busy) { pendingRelayout = true; return; }
+  const g = (hovered || focus || navOrder[0] || {}).g; setHovered(null); kbNav = false;
+  buildGroups();
+  let gi = g ? groups.findIndex(gr => gr.games.includes(g)) : -1; if (!isCases() || gi < 0) gi = clamp(curGroup, 0, groups.length - 1);
+  const p = g ? pageOf(g, gi) : 0;
+  await swapShelf(() => { curGroup = gi; curPage = Math.max(0, p); cam.panX = null; }, false);
+  renderPrompts();
+}
+function setFace(v) { if (prefs.face === v || DECO.on || mode !== 'shelf' || busy) return; prefs.face = v; savePrefs(); sfx.tick(); faceChanged(); if (!setPop.hidden) renderSettings(); }
+$('#views').addEventListener('click', e => { const b = e.target.closest('[data-face]'); if (b && !b.disabled) { sfx.init(); setFace(b.dataset.face); } });
+
+/* the order of the shelf, beside its tabs: the same choice as in Settings */
+const SORT_NAMES = [['alpha', 'A–Z'], ['hours', 'Horas'], ['recent', 'Recientes'], ['added', 'Añadidos'], ['year', 'Año']];
+function renderSort() { const b = $('#sortBtn'); if (!b) return; const s = SORT_NAMES.find(x => x[0] === prefs.sort) || SORT_NAMES[0]; $('#sortName').textContent = T(s[1]); b.disabled = mode !== 'shelf'; b.title = T('Orden'); }
+function closeSortPop() { $('#sortPop').hidden = true; $('#sortBtn').setAttribute('aria-expanded', 'false'); }
+$('#sortBtn').addEventListener('click', () => {
+  const pop = $('#sortPop'), b = $('#sortBtn'); if (!pop.hidden) { closeSortPop(); return; } if (mode !== 'shelf') return;
+  pop.innerHTML = `<div class="pop-title">${T('Orden')}</div>` + SORT_NAMES.map(([k, l]) => `<button type="button" role="menuitemradio" aria-checked="${prefs.sort === k}" data-sort="${k}"><b>${T(l)}</b></button>`).join('');
+  pop.hidden = false; b.setAttribute('aria-expanded', 'true'); sfx.tick();
+  const r = b.getBoundingClientRect(); pop.style.top = (r.bottom + 6) + 'px'; pop.style.left = clamp(r.right - pop.offsetWidth, 16, innerWidth - pop.offsetWidth - 16) + 'px';
+  const on = pop.querySelector('[aria-checked="true"]'); if (on) on.focus({ preventScroll: true });
+});
+$('#sortPop').addEventListener('click', e => { const it = e.target.closest('[data-sort]'); if (!it) return; closeSortPop(); if (prefs.sort === it.dataset.sort) return; prefs.sort = it.dataset.sort; savePrefs(); sfx.tick(); relayout({ full: true }); renderSort(); if (!setPop.hidden) renderSettings(); });
+$('#sortPop').addEventListener('keydown', e => {
+  if (e.key === 'Escape') { e.stopPropagation(); closeSortPop(); $('#sortBtn').focus(); return; }
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return; e.preventDefault(); e.stopPropagation();
+  const items = [...$('#sortPop').querySelectorAll('[data-sort]')], i = items.indexOf(document.activeElement); items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus();
+});
+document.addEventListener('pointerdown', e => { if (!$('#sortPop').hidden && !e.target.closest('#sortPop') && !e.target.closest('#sortBtn')) closeSortPop(); });
 $('#filterBtn').addEventListener('click', () => {
   const pop = $('#filterPop'), b = $('#filterBtn'); if (mode !== 'shelf') return;
   if (!pop.hidden) { closeFilterPop(); return; }
@@ -525,7 +645,8 @@ const tweenReal = (sec, fn, ease) => tween(sec / SPEED, fn, ease);
 function pick(c) {
   if (mode !== 'shelf' || busy || !c) return;
   return guarded(async () => {
-    active = c; setHovered(null); tipEl.hidden = true; c.hoverT = 0; infoEdit = false; prefs.card = prefs.cardStart;
+    /* in your hands its faces are printed fine */
+    active = c; c.hi = true; setHovered(null); tipEl.hidden = true; c.hoverT = 0; infoEdit = false; prefs.card = prefs.cardStart;
     if (cam.view === 'browse') setView('shelf');
     setMode('busy');
     /* a series learns its seasons first: if the season comes in another case, that case leaves the shelf instead */
@@ -565,6 +686,21 @@ function openCase() {
     if (c.multi) multiOpened(c);
     setMode('open');
   });
+}
+/* Jugar: the whole ritual in one go: the seal off if it has one, the case open, the disc into the console */
+function playNow() {
+  if (!active || busy || active.g.video || active.g.music) return;
+  const c = active;
+  if (mode === 'open') return insertDisc();
+  if (mode !== 'inspect') return;
+  if (c.wrap && prefs.seal === 'manual') { toast(T('Primero quita el precinto tirando de la lengüeta roja')); return; }
+  return guarded(async () => {
+    setMode('busy');
+    if (c.flipT) { c.flipT = 0; await wait(400); }
+    if (c.wrap) { await autoTear(c); await wait(250); }
+    await swingOpen(c); if (c.multi) multiOpened(c);
+    setMode('open');
+  }).then(() => { if (active === c && mode === 'open') return insertDisc(); });
 }
 function unwrapAction() {
   if (!active || mode !== 'inspect' || !active.wrap) return;
@@ -614,6 +750,47 @@ function putBack() {
     if (c.wrap) { c.g.tear = c.tear; saveGame(c.g); }
     await slideHome(c); if (tv.state === 'channel' || tv.state === 'trailer') tvSet('standby'); setMode('shelf');
   }).then(() => { if (pendingRelayout) { pendingRelayout = false; relayout({ follow: back }); } });
+}
+/* with a game in your hands, the next or the previous one on the shelf comes out while this one goes back to its
+   place. At the end of the page the shelf turns the page (or goes on to the next bookcase) and goes on there */
+function stepHeld(dir) {
+  if (!active || mode !== 'inspect' || busy) return;
+  const cur = active, i = navOrder.indexOf(cur), next = i >= 0 ? navOrder[i + dir] : null;
+  /* films and records take the long way: they have their own ways of coming out */
+  if (next && !cur.g.video && !cur.g.music) return swapHeld(cur, next);
+  const gr = groups[curGroup], page = !next && gr && (dir > 0 ? curPage < gr.pages.length - 1 : curPage > 0), unit = !next && !page && isCases() && (dir > 0 ? curGroup < groups.length - 1 : curGroup > 0);
+  if (!next && !page && !unit) { toast(T(dir > 0 ? 'Es el último de este estante' : 'Es el primero de este estante'), 1400); return; }
+  return (async () => {
+    await putBack(); if (mode !== 'shelf') return;
+    if (!next) { if (page) await setPage(curPage + dir, true); else await setGroup(curGroup + dir, true); await waitReal(.05); }
+    const c = next || (dir > 0 ? navOrder[0] : navOrder[navOrder.length - 1]);
+    if (c && mode === 'shelf' && !busy) { focus = c; return pick(c); }
+  })();
+}
+function swapHeld(cur, next) {
+  return guarded(async () => {
+    setMode('busy'); setHovered(null); tipEl.hidden = true;
+    if (cur.wrap) { cur.g.tear = cur.tear; saveGame(cur.g); }
+    stopTrailer(); homeQuick(cur);
+    active = next; focus = next; next.hi = true; next.hoverT = 0; infoEdit = false; infoOpen = false;
+    if (next.g.real) await LIB.prepare(next.g, 1200);
+    next.ensureDetail(); next.setShadow(true); if (TV_IDLE.includes(tv.state) || tv.state === 'channel' || tv.state === 'trailer') tvSet('channel', next);
+    const h = clamp(sfx.slide(next.g.fmt), .15, .45);
+    next.leaving = true; next.fast = true; next.placeExtras();
+    await tweenReal(h, t => { next.pullHold = t; }, easeIO);
+    next.mode = 'pulled'; next.pullHold = 0; next.fast = false; await wait(60);
+    next.mode = 'inspect'; next.flipT = 0; await wait(300);
+    setMode('inspect'); startTrailer(next);
+  });
+}
+/* back to its place without waiting for it: what comes next does not wait for it either */
+async function homeQuick(c) {
+  c.flipT = 0; c.mode = 'pulled'; c.fast = true; await wait(240);
+  if (c === active) return;
+  sfx.slideIn(c.g.fmt); c.mode = 'home'; c.pullHold = 1; c.leaving = true;
+  await tweenReal(.28, t => { c.pullHold = 1 - t; }, t => t * t);
+  c.pullHold = 0; await wait(60); c.fast = false; c.leaving = false; if (c === active) return;
+  c.setShadow(false); c.placeExtras(); c.releaseDetail();
 }
 /* the case goes in front of its place and slides in */
 async function slideHome(c) {

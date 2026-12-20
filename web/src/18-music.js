@@ -98,11 +98,11 @@ function mixArt(x, g, W, H) {
   if ((g.tracks || []).length > 10) x.fillText('…', W * .08, H * .97);
 }
 function musicCover(g) {
-  const [W, H] = coverSize(g), c = mkCanvas(W, H), x = c.getContext('2d'), D = DIMS[g.fmt];
+  const [W, H] = coverSize(g), c = printCanvas(W, H), x = c.getContext('2d'), D = DIMS[g.fmt];
   if (g.kind === 'mix') { mixArt(x, g, W, H); return c; }
   if (g.fmt === 'cass') {
     /* a J-card: the artwork on top, the title on a band under it */
-    x.drawImage(musicArt(g, W), 0, 0);
+    x.drawImage(musicArt(g, Math.round(W * PRINT_K)), 0, 0, W, W);
     x.fillStyle = g.pal[0]; x.fillRect(0, W, W, H - W); x.fillStyle = g.pal[2]; x.fillRect(0, W, W, 6);
     x.fillStyle = '#ffffff'; x.textAlign = 'center'; x.textBaseline = 'middle';
     let ts = (H - W) * .26; x.font = `800 ${Math.round(ts)}px ${F.saira}`; const tt = g.t.toUpperCase(); while (x.measureText(tt).width > W * .9 && ts > 10) { ts *= .94; x.font = `800 ${Math.round(ts)}px ${F.saira}`; }
@@ -110,7 +110,7 @@ function musicCover(g) {
     x.fillStyle = hexA('#ffffff', .8); x.font = `700 ${Math.round((H - W) * .13)}px ${F.fig}`; x.fillText(musicSub(g).toUpperCase(), W / 2, W + (H - W) * .62);
     x.font = `700 ${Math.round((H - W) * .1)}px ${F.mono}`; x.fillStyle = hexA('#ffffff', .55); x.fillText('CrO₂ · DOLBY B NR', W / 2, W + (H - W) * .85);
   } else {
-    x.drawImage(musicArt(g, W), 0, (H - W) / 2);
+    x.drawImage(musicArt(g, Math.round(W * PRINT_K)), 0, (H - W) / 2, W, W);
     if (g.kind === 'artist') { x.fillStyle = 'rgba(0,0,0,.55)'; x.fillRect(0, H * .78, W, H * .22); x.fillStyle = '#ffffff'; x.textAlign = 'center'; x.textBaseline = 'middle'; let ts = H * .09; x.font = `800 ${Math.round(ts)}px ${F.saira}`; const tt = g.t.toUpperCase(); while (x.measureText(tt).width > W * .9 && ts > 10) { ts *= .94; x.font = `800 ${Math.round(ts)}px ${F.saira}`; } x.fillText(tt, W / 2, H * .89); }
     /* a CD's jewel case shows the hinge down the left */
     if (D.shell === 'clear') { const hw = W * .085; x.fillStyle = 'rgba(16,18,22,.6)'; x.fillRect(0, 0, hw, H); x.fillStyle = 'rgba(255,255,255,.13)'; for (let yy = 2; yy < H; yy += 5) x.fillRect(0, yy, hw, 1.6); }
@@ -120,7 +120,7 @@ function musicCover(g) {
 }
 /* the back: the tracklist */
 function musicBack(g, coverCanvas) {
-  const [W, H] = coverSize(g), c = mkCanvas(W, H), x = c.getContext('2d'), p = g.pal;
+  const [W, H] = coverSize(g), c = printCanvas(W, H), x = c.getContext('2d'), p = g.pal;
   if (g.kind === 'mix') { mixArt(x, g, W, H); return c; }
   x.fillStyle = mix(p[0], '#000000', .2); x.fillRect(0, 0, W, H);
   x.globalAlpha = .1; x.drawImage(coverCanvas, 0, 0, W, H); x.globalAlpha = 1;

@@ -86,9 +86,11 @@ function faceOutOf(gr) {
   if (gr.key !== '__all' && !(prefs.group === 'status' && STATUS_KIND[gr.key] === 'playing')) return [];
   return gr.games.filter(g => kindOf(g) === 'playing' && g.last !== null && g.last !== undefined).sort((a, b) => a.last - b.last).slice(0, 2);
 }
+/* the front view: every case stands face-out, like the new releases in a shop (films and music keep their shops) */
+function frontView() { return prefs.face === 'front' && STAGE.name !== 'video' && STAGE.name !== 'music'; }
 function sortedItems(gr, gapSpine) {
-  const fo = faceOutOf(gr), rest = gr.games.filter(g => !fo.includes(g)).sort(SORTS[prefs.sort] || SORTS.alpha);
-  return [...fo.map(g => ({ g, fo: true, w: dimOf(g).w + 1 })), ...rest.map(g => ({ g, fo: false, w: dimOf(g).d + gapSpine }))];
+  const fo = faceOutOf(gr), rest = gr.games.filter(g => !fo.includes(g)).sort(SORTS[prefs.sort] || SORTS.alpha), front = frontView();
+  return [...fo.map(g => ({ g, fo: true, w: dimOf(g).w + 1 })), ...rest.map(g => front ? { g, fo: true, w: dimOf(g).w + 1 } : { g, fo: false, w: dimOf(g).d + gapSpine })];
 }
 function paginate(gr) {
   const pages = []; let page = [], x = 0;
@@ -96,11 +98,11 @@ function paginate(gr) {
   if (page.length || !pages.length) pages.push(page);
   return pages;
 }
-/* the TV cabinet: two rows of spines, a page is both rows */
+/* the TV cabinet: two rows of spines (or of fronts), a page is both rows */
 function paginateCabinet(gr) {
-  const pages = []; let page = [], row = 0, x = 0;
+  const pages = []; let page = [], row = 0, x = 0; const front = frontView();
   for (const it0 of sortedItems(gr, .14)) {
-    const it = Object.assign({}, it0, { fo: false, w: dimOf(it0.g).d + .14 });
+    const it = Object.assign({}, it0, front ? { fo: true, w: dimOf(it0.g).w + .8 } : { fo: false, w: dimOf(it0.g).d + .14 });
     if (x + it.w > CAB.innerW - 1 && (page.length || row)) { row++; x = 0; if (row > 1) { pages.push(page); page = []; row = 0; } }
     it.row = row; it.x = x; page.push(it); x += it.w;
   }
@@ -138,8 +140,8 @@ function layoutPage() {
     const items = curItems(), x0 = CAB.x - CAB.innerW / 2 + .5;
     items.forEach(it => {
       const c = getCase(it.g); keep.add(c); c.hidden = false; c.root.visible = true; c.row = it.row; c.unitIdx = curGroup;
-      placeCase(c, x0 + it.x + c.dim.d / 2, false, CAB.boards[it.row], CAB.front, CAB.rowH); navOrder.push(c);
-      if (c !== active && !c.detail && c.coverTex) c.dropCover();
+      placeCase(c, x0 + it.x + (it.fo ? c.dim.w / 2 : c.dim.d / 2), it.fo, CAB.boards[it.row], CAB.front, CAB.rowH); navOrder.push(c);
+      if (it.fo) c.ensureCover(); else if (c !== active && !c.detail && c.coverTex) c.dropCover();
       settle(c);
     });
     shown = items.map(it => it.g);

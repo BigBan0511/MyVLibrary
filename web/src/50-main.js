@@ -2,7 +2,9 @@
 /* =====================================================================
    INPUT: pointer (pick, tear the seal, rub off dust), keyboard, gamepad
    ===================================================================== */
-function setPointer(e) { pointer.cx = e.clientX; pointer.cy = e.clientY; pointer.x = e.clientX / innerWidth * 2 - 1; pointer.y = -(e.clientY / innerHeight) * 2 + 1; }
+function setPointer(e) {
+  pointer.cx = e.clientX; pointer.cy = e.clientY; pointer.x = e.clientX / innerWidth * 2 - 1; pointer.y = -(e.clientY / innerHeight) * 2 + 1;
+}
 let drag = null;
 const _plane = new THREE.Plane(), _hp = new V3(), _hit = new V3(), _nrm = new V3();
 function onDrag(px, py) {
@@ -73,7 +75,7 @@ canvasEl.addEventListener('pointerdown', e => {
 });
 canvasEl.addEventListener('pointerup', e => {
   const was = drag; endDrag();
-  if (!pointer.down) return; const moved = Math.hypot(e.clientX - pointer.down.x, e.clientY - pointer.down.y); pointer.down = null;
+  if (!pointer.down) return; const moved = Math.hypot(e.clientX - pointer.down.x, e.clientY - pointer.down.y), sx = e.clientX - pointer.down.x, sy = e.clientY - pointer.down.y; pointer.down = null;
   if (moved > 10 || (was && was.kind === 'tear')) return;
   setPointer(e); kbNav = false; const h = hit();
   if (mode === 'shelf') { if (h) { focus = h.case; pick(h.case); } }
@@ -92,6 +94,7 @@ canvasEl.addEventListener('wheel', e => {
 }, { passive: true });
 function handleKey(k) {
   if (FIT.open) return fitKey(k);
+  if (LBUI.open) return lbKey(k);
   if (DECO.on) return decoKey(k);
   if (mode === 'manual') { if (k === 'ArrowRight' || k === 'PageDown' || k === 'e' || k === 'c') turn(1); else if (k === 'ArrowLeft' || k === 'PageUp' || k === 'q' || k === 'z') turn(-1); else if (k === 'Escape' || k === 'm' || k === 'M') closeManual(); else return false; return true; }
   if (busy) return false;
@@ -103,6 +106,8 @@ function handleKey(k) {
   }
   if ((k === 'p' || k === 'P') && MPLAY.state !== 'off' && mode === 'shelf') { musicAct('mToggle'); return true; }
   if (mode === 'shelf') {
+    /* G (X on the pad): the spines or the fronts */
+    if (k === 'g' || k === 'G' || k === 'm' || k === 'M') { setFace(prefs.face === 'front' ? 'spine' : 'front'); return true; }
     if (k.startsWith('Arrow')) { moveFocus(k.slice(5).toLowerCase()); return true; }
     if (k === 'Enter' || k === ' ') { if (focus && hovered === focus && navOrder.includes(focus)) pick(focus); else moveFocus('right'); return true; }
     if (k === 'q' || k === 'Q') { if (isRooms()) setSystem(-1); else setGroup(curGroup - 1); return true; }
@@ -112,6 +117,8 @@ function handleKey(k) {
     if (k === 'PageUp') { setPage(curPage - 1); return true; }
     if (k === 'PageDown') { setPage(curPage + 1); return true; }
     if (k === 'f' || k === 'F') return cycleFilter();
+    /* / goes to the search box */
+    if (k === '/') { $('#q').focus(); $('#q').select(); return true; }
     /* + and - zoom the shelf, 0 takes it back */
     if (k === '+' || k === '=') { zoomBy(1.25); return true; }
     if (k === '-') { zoomBy(1 / 1.25); return true; }
@@ -122,8 +129,13 @@ function handleKey(k) {
     if (k === 'Escape') { if (cam.view === 'browse' || (kbNav && hovered)) { kbNav = false; setHovered(null); if (cam.view === 'browse') setView('shelf'); return true; } if (PLAYNITE && PN_STATE.mode === 'fullscreen') { LIB.send('close'); return true; } return false; }
   }
   if ((mode === 'inspect' || mode === 'open') && (k === 'i' || k === 'I')) { setCard(prefs.card === 'hide' ? 'show' : 'hide'); return true; }
+  /* P: straight to playing (opens the case and puts the disc in) */
+  if ((mode === 'inspect' || mode === 'open') && (k === 'p' || k === 'P') && active && !active.g.video && !active.g.music) { playNow(); return true; }
   if (mode === 'inspect') {
-    if (k === 'f' || k === 'F' || k === 'ArrowLeft' || k === 'ArrowRight') { flipCase(); return true; }
+    if (k === 'f' || k === 'F') { flipCase(); return true; }
+    /* the next or the previous game on the shelf, without putting this one back first (LB and RB on the pad too) */
+    if (k === 'ArrowLeft' || k === 'q' || k === 'Q') { stepHeld(-1); return true; }
+    if (k === 'ArrowRight' || k === 'e' || k === 'E') { stepHeld(1); return true; }
     if ((k === 'Enter' || k === 'o' || k === 'O') && active && active.g.music && !musicOpenable(active.g)) { musicEnter(); return true; }
     if (k === 'Enter' || k === 'o' || k === 'O') { if (active && active.wrap) { if (prefs.seal === 'manual') toast(T('Tira de la lengüeta roja para quitar el precinto')); else unwrapAction(); } else openCase(); return true; }
     if (k === 'Escape' || k === 'Backspace') { putBack(); return true; }
@@ -155,17 +167,18 @@ window.addEventListener('keydown', e => {
   if (LIB.hostPad && /^(Arrow|Page)/.test(e.key) && LIB.dupe(e.key, 'key')) { e.preventDefault(); return; }
   /* with Ctrl, Alt or the Windows key held, the key is for the system or the browser (Ctrl+R, Ctrl+Shift+I…), not a shortcut of the shelf */
   if (e.ctrlKey || e.altKey || e.metaKey) return;
-  sfx.init(); if (handleKey(e.key)) e.preventDefault();
+  sfx.init();
+  if (handleKey(e.key)) e.preventDefault();
 });
 const gp = { prev: {}, stickT: 0 };
 function pollGamepad(dt) {
   if (LIB.hostPad) return;
   let pads; try { pads = navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) { return; }
   const p = pads && Array.from(pads).find(Boolean); if (!p) return;
-  const map = { 0: 'Enter', 1: 'Escape', 2: 'm', 3: 'f', 4: 'q', 5: 'e', 6: 'z', 7: 'c', 8: 'i', 9: 'Enter', 12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight' };
+  const map = { 0: 'Enter', 1: 'Escape', 2: 'm', 3: 'f', 4: 'q', 5: 'e', 6: 'z', 7: 'c', 8: 'i', 9: 'Enter', 10: 'v', 11: 'x', 12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight' };
   const ax = p.axes[0] || 0, ay = p.axes[1] || 0; gp.stickT -= dt;
   /* the pad counts as someone being there: it wakes the room behind a game and stops the showcase (that press does nothing else) */
-  if (p.buttons.some(b => b && b.pressed) || Math.abs(ax) > .5 || Math.abs(ay) > .5) { gfxWake(); if (showPoke()) { for (const k in map) gp.prev[k] = !!(p.buttons[k] && p.buttons[k].pressed); gp.stickT = .3; return; } }
+  if (p.buttons.some(b => b && b.pressed) || Math.abs(ax) > .5 || Math.abs(ay) > .5 || Math.abs(p.axes[2] || 0) > .5 || Math.abs(p.axes[3] || 0) > .5) { gfxWake(); if (showPoke()) { for (const k in map) gp.prev[k] = !!(p.buttons[k] && p.buttons[k].pressed); gp.stickT = .3; return; } }
   for (const k in map) { const on = !!(p.buttons[k] && p.buttons[k].pressed); if (on && !gp.prev[k]) { sfx.init(); handleKey(map[k]); } gp.prev[k] = on; }
   if (gp.stickT <= 0 && (Math.abs(ax) > .6 || Math.abs(ay) > .6)) { gp.stickT = .16; handleKey(Math.abs(ax) > Math.abs(ay) ? (ax > 0 ? 'ArrowRight' : 'ArrowLeft') : (ay > 0 ? 'ArrowDown' : 'ArrowUp')); }
 }
@@ -227,7 +240,15 @@ async function loadFonts() {
   const faces = ['800 40px "Saira Extra Condensed"', '600 40px "Saira Extra Condensed"', '400 20px Figtree', '600 20px Figtree', '700 20px Figtree', '800 20px Figtree', '40px Bungee', 'italic 700 40px Fraunces', '700 40px Fraunces', '500 20px "JetBrains Mono"', '700 20px "JetBrains Mono"', '20px "Press Start 2P"', '40px "Permanent Marker"'];
   try { await Promise.race([Promise.all(faces.map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 3000))]); } catch (e) { }
 }
+/* a tip while the shelf is set up: one of the things that are easy to miss */
+const LOAD_TIPS = [['Pulsa {0} para ver las cajas de frente, con la portada a la vista.', 'G'], ['Con un juego en la mano, {0} lo pone a jugar sin más pasos.', 'P'], ['Pulsa {0} para buscar un juego.', '/'], ['La {0} abre la ruleta, para cuando no sabes a qué jugar.', 'R'], ['Con un juego en la mano, {0} y {1} pasan al anterior y al siguiente sin dejarlo en la balda.', '←', '→'], ['Con la {0} cambias el filtro: todos, instalados o favoritos.', 'F']];
+function loadTip() {
+  const el = $('#loadTip'); if (!el) return; const t = LOAD_TIPS[Math.floor(Math.random() * LOAD_TIPS.length)];
+  el.innerHTML = `<b>${T('CONSEJO')}</b>` + esc(T(t[0], '\u0001', '\u0002')).replace('\u0001', `<kbd>${esc(t[1])}</kbd>`).replace('\u0002', `<kbd>${esc(t[2] || '')}</kbd>`);
+  if (RM) document.querySelectorAll('#load animateTransform').forEach(a => a.remove());
+}
 async function boot() {
+  loadTip();
   await loadFonts();
   if (PLAYNITE) {
     $('#loadMsg').textContent = T('Leyendo tu biblioteca de Playnite…');
@@ -253,7 +274,14 @@ async function boot() {
   if (PLAYNITE && LIB.running && LIB.running.length) { const r = LIB.running[0]; setTimeout(() => restorePlaying(r.id, r.seconds), 600); }
   else if (LIB.focusId) { const id = LIB.focusId; LIB.focusId = null; setTimeout(() => LIB.focusGame(id), 900); }
 }
-window.__mvl = { renderInfo: () => renderer.info.render.frame, gfx: () => ({ mode: gfxMode(), i: GFX.i, fps: +GFX.fps.toFixed(1), scale: gfxScale(), pr: +renderer.getPixelRatio().toFixed(3), shadow: GFX.shadow, gaveUp: GFX.gaveUp }), show: () => ({ on: SHOW.on, n: SHOW.n, own: SHOW.own ? SHOW.own.g.t : null, hovered: hovered ? hovered.g.t : null, hush: !!sfx.hush }), showNow: () => { SHOW.idle = -1e9; }, discAt: () => { if (!active || !active.disc) return null; const p = active.disc.getWorldPosition(new V3()).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight, active.g.fmt]; }, modelsRead, libOpen, uMeta: () => prefs.ugc, skinRoot: () => active && active.skin && active.skin.root, skinPlan: () => { const s = active && active.skin; if (!s) return null; const q = new EU().setFromQuaternion(s.view.q), g = v => +v.toFixed(2); return { time: g(skinTime(active)), pull: s.pull ? g(s.pull.len) : 0, way: s.pull ? s.pull.v.toArray().map(g) : null, man: !!s.manual, w: g(s.view.w), h: g(s.view.h), home: active.discHome.toArray().map(g), say: `yaw ${g(q.y)} pitch ${g(q.x)} pull ${s.pull ? g(s.pull.len) : 0} man ${!!s.manual}` }; }, skin: () => active && { dim: active.dim.skin, worn: !!active.skin, disc: !!(active.disc && active.disc.userData.skin), home: active.discHome.toArray() }, decoFake: async (id, name, w, h, d, col) => {
+window.__mvl = { spineSheet: async (n, style, logos) => {
+  /* the first n games' spines side by side, all the same height, as a picture (to compare spine styles) */
+  const list = GAMES.filter(g => g.real && !g.video && !g.music).slice(0, n), keep = prefs.spine; prefs.spine = style;
+  await Promise.all(list.map(async (g, i) => { if (g.hasCover && !g.coverSmall) g.coverSmall = await LIB.img(LIB.coverUrl(g, 200)); if (g.hasBg && !g.bgSmall) g.bgSmall = await LIB.img(LIB.bgUrl(g, 480)); if (logos && !g.logo) g.logo = await LIB.img(LIB.logoUrl(g)); if (g.coverSmall && !g.palFromCover) { const p = paletteOf(g.coverSmall); if (p) { g.pal = p; g.palFromCover = true; } } }));
+  const sp = list.map(g => drawSpine(g)), Hh = 900, gap = 6, ws = sp.map(c => Math.round(c.width * Hh / c.height)), out = mkCanvas(ws.reduce((a, b) => a + b + gap, gap), Hh + gap * 2), x = out.getContext('2d');
+  x.fillStyle = '#1a1714'; x.fillRect(0, 0, out.width, out.height); let xx = gap; sp.forEach((c, i) => { x.drawImage(c, xx, gap, ws[i], Hh); xx += ws[i] + gap; });
+  prefs.spine = keep; return out.toDataURL('image/png');
+}, lbt: () => ({ run: { on: LB_RUN.on, n: LB_RUN.list.length, i: LB_RUN.i, saved: LB_RUN.saved, games: LB_RUN.games, unsure: LB_RUN.unsure, none: LB_RUN.none, err: LB_RUN.err }, missing: GAMES.filter(g => lbMissing(g).length).length, open: LBUI.open, scans: active ? Object.keys(active.g.scans || {}) : null, title: active ? active.g.t : null }), pad: (b, s) => LIB.pad(b, s), view: () => ({ hovered: hovered ? hovered.g.t : null, mode, view: cam.view, cam: cam.pos.toArray().map(v => +v.toFixed(1)), face: prefs.face, page: curPage, pages: groups[curGroup] ? groups[curGroup].pages.length : 0, shown: navOrder.map(c => c.g.t), faceOut: navOrder.filter(c => c.faceOut).length, active: active ? active.g.t : null }), ugcPut: async (key, url) => { const r = await fetch(url); await UGCS.put(key, new File([await r.blob()], 'test.ugc')); skinsChanged(); return Object.keys(UGCS.meta()); }, testCover: (i, cv) => { const g = navOrder[i] && navOrder[i].g; if (!g) return false; g.real = true; g.hasCover = true; g.cover = g.coverHi = g.coverSmall = cv; g.palFromCover = false; LIB.hiList.push(g); LIB.refresh(g, false); return g.t; }, renderInfo: () => renderer.info.render.frame, gfx: () => ({ mode: gfxMode(), i: GFX.i, fps: +GFX.fps.toFixed(1), scale: gfxScale(), pr: +renderer.getPixelRatio().toFixed(3), shadow: GFX.shadow, gaveUp: GFX.gaveUp }), show: () => ({ on: SHOW.on, n: SHOW.n, own: SHOW.own ? SHOW.own.g.t : null, hovered: hovered ? hovered.g.t : null, hush: !!sfx.hush }), showNow: () => { SHOW.idle = -1e9; }, discAt: () => { if (!active || !active.disc) return null; const p = active.disc.getWorldPosition(new V3()).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight, active.g.fmt]; }, modelsRead, libOpen, uMeta: () => prefs.ugc, skinRoot: () => active && active.skin && active.skin.root, skinPlan: () => { const s = active && active.skin; if (!s) return null; const q = new EU().setFromQuaternion(s.view.q), g = v => +v.toFixed(2); return { time: g(skinTime(active)), pull: s.pull ? g(s.pull.len) : 0, way: s.pull ? s.pull.v.toArray().map(g) : null, man: !!s.manual, w: g(s.view.w), h: g(s.view.h), home: active.discHome.toArray().map(g), say: `yaw ${g(q.y)} pitch ${g(q.x)} pull ${s.pull ? g(s.pull.len) : 0} man ${!!s.manual}` }; }, skin: () => active && { dim: active.dim.skin, worn: !!active.skin, disc: !!(active.disc && active.disc.userData.skin), home: active.discHome.toArray() }, decoFake: async (id, name, w, h, d, col) => {
     const geo = new THREE.BoxGeometry(w, h, d), A = geo.attributes;
     const parsed = { roots: [{ name: id, go: 1, active: true, p: { x: 0, y: 0, z: 0 }, q: { x: 0, y: 0, z: 0, w: 1 }, s: { x: 1, y: 1, z: 1 }, mesh: { n: A.position.count, pos: { arr: new Float32Array(A.position.array), dim: 3 }, nrm: { arr: new Float32Array(A.normal.array), dim: 3 }, subs: [Array.from(geo.index.array)] }, mats: [{ name: 'm', col: { _Color: col }, fl: {}, tex: {}, shader: '', keywords: '' }], kids: [] }], anim: null, info: { name, type: '', system: '' } };
     await UGCS.tx('readwrite', st => st.put({ parsed }, 'emuvr:' + id)); prefs.emuvr = (prefs.emuvr || []).filter(b => b.id !== id).concat([{ id, name, sys: '' }]); savePrefs();

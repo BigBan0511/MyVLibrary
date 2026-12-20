@@ -73,7 +73,7 @@ function gfxResting(now) { return mode === 'playing' && !document.hasFocus() && 
 function gfxWake() { GFX.wake = performance.now(); }
 ['pointerdown', 'keydown', 'wheel'].forEach(ev => window.addEventListener(ev, gfxWake, { passive: true, capture: true }));
 /* (the browser also reports the mouse "moving" when the picture changes under a mouse at rest: only a real move counts) */
-window.addEventListener('pointermove', e => { if (e.clientX === GFX.mx && e.clientY === GFX.my) return; GFX.mx = e.clientX; GFX.my = e.clientY; gfxWake(); }, { passive: true, capture: true });
+window.addEventListener('pointermove', e => { if (e.clientX === GFX.mx && e.clientY === GFX.my && !e.movementX && !e.movementY) return; GFX.mx = e.clientX; GFX.my = e.clientY; gfxWake(); }, { passive: true, capture: true });
 /* the line under the setting: what it is managing right now */
 function gfxNote() {
   const el = $('#gfxNow'); if (!el || setPop.hidden) return;

@@ -6,8 +6,9 @@ function addGrain() { }
 /* soften the flat vector art, light it like a printed photo and add grain */
 function gradeArt(x, W, H, r) {
   if ('filter' in x) {
-    const tmp = mkCanvas(W, H); tmp.getContext('2d').drawImage(x.canvas, 0, 0);
-    x.save(); x.filter = 'blur(0.8px) saturate(0.8) contrast(1.06)'; x.drawImage(tmp, 0, 0); x.restore(); x.filter = 'none';
+    /* (a copy dot for dot, laid back over the whole face: the canvas may be printed finer than W × H) */
+    const tmp = mkCanvas(x.canvas.width, x.canvas.height); tmp.getContext('2d').drawImage(x.canvas, 0, 0);
+    x.save(); x.filter = 'blur(0.8px) saturate(0.8) contrast(1.06)'; x.drawImage(tmp, 0, 0, W, H); x.restore(); x.filter = 'none';
   }
   x.save(); x.globalCompositeOperation = 'soft-light';
   x.fillStyle = lg(x, 0, 0, W * .8, H, [[0, 'rgba(255,238,215,.55)'], [.55, 'rgba(128,128,128,0)'], [1, 'rgba(0,0,0,.55)']]); x.fillRect(0, 0, W, H);

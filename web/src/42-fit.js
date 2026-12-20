@@ -54,7 +54,7 @@ function fitHandleName(h) {
 }
 
 /* ---------- opening and closing ---------- */
-async function openFit(g) {
+async function openFit(g, kind) {
   if (!g || !g.real || FIT.open) return;
   await Promise.all([LIB.bigCover(g), LIB.scansFor(g, SCAN_KINDS)]);
   if (!active || active.g !== g || FIT.open) return;
@@ -79,7 +79,7 @@ async function openFit(g) {
   </div>`;
   fitEl.hidden = false;
   fitBind();
-  fitTab(tabs[0][0]);
+  fitTab(kind && tabs.some(t => t[0] === kind) ? kind : tabs[0][0]);
   fitEl.querySelector('.fit-card').focus({ preventScroll: true });
 }
 function closeFit(save) {

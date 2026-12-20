@@ -46,8 +46,38 @@ function playMotion(c, K, T, noSpin) {
 function bez(a, b, c, t, out) { const u = 1 - t; return out.set(u * u * a.x + 2 * u * t * b.x + t * t * c.x, u * u * a.y + 2 * u * t * b.y + t * t * c.y, u * u * a.z + 2 * u * t * b.z + t * t * c.z); }
 
 /* ---------- camera: the whole wall, a closer look along the shelf, or the console ---------- */
-const cam = { pos: new V3(), look: new V3(), tPos: new V3(), tLook: new V3(), view: 'shelf', par: { x: 0, y: 0 }, browseX: 0 };
-function viewPose(name, outPos, outLook) {
+const cam = { pos: new V3(), look: new V3(), tPos: new V3(), tLook: new V3(), view: 'shelf', par: { x: 0, y: 0 }, browseX: 0, panX: null };
+/* the shelf framed close (the games big, the room around them cut), or the whole room as before */
+function shelfClose() { return prefs.shelfView !== 'room'; }
+/* where the games of this page stand along the shelf, and in which rows: the close view frames the games,
+   not the empty end of the shelf */
+function pageSpan() {
+  let lo = Infinity, hi = -Infinity; const rows = new Set();
+  for (const c of navOrder) { if (!c || c.disposed || c.hidden) continue; const e = (c.faceOut ? c.dim.w : c.dim.d) / 2; lo = Math.min(lo, c.home.x - e); hi = Math.max(hi, c.home.x + e); rows.add(c.row || 0); }
+  return lo < hi ? { lo, hi, rows } : null;
+}
+/* the close view of the wall shelf or the TV cabinet: how wide it is, and between where its middle may slide
+   (lo..hi) so that it never shows more empty shelf than it must. row 0: only the cabinet's top row is used */
+function closeView() {
+  if (!shelfClose() || isCases() || !(STAGE.name === 'tv' || STAGE.name === 'pc' || STAGE.name === 'table')) return null;
+  const narrow = camera.aspect < .95, sp = pageSpan(); let w, x0, x1, row = null;
+  if (STAGE.name === 'tv') {
+    const one = !!sp && !narrow && sp.rows.size === 1 && sp.rows.has(0);
+    /* (a few games at one end of the cabinet: the view may show a little past its side, to keep them nearer the middle) */
+    w = one ? clamp(sp.hi - sp.lo + 24, 72, 166) : narrow ? 120 : 166; row = one ? 0 : null; x0 = CAB.x - CAB.innerW / 2 - 10; x1 = CAB.x + CAB.innerW / 2 + 10;
+  } else { w = narrow ? 70 : sp ? clamp(sp.hi - sp.lo + 18, 84, 116) : 116; x0 = SHELF.x0; x1 = SHELF.x1; }
+  /* (a short page is framed tighter: the fewer the games, the bigger they are) */
+  let lo = x0 + w / 2 - 6, hi = x1 - w / 2 + 6; if (hi < lo) lo = hi = (x0 + x1) / 2;
+  if (sp) {
+    const clo = sp.lo - 6 + w / 2, chi = sp.hi + 6 - w / 2;
+    if (chi >= clo) { const a = Math.max(lo, clo), b = Math.min(hi, chi); if (b >= a) { lo = a; hi = b; } }
+    else lo = hi = clamp((sp.lo + sp.hi) / 2, lo, hi);
+  }
+  return { w, lo, hi, row };
+}
+function closeX(v) { return clamp(cam.panX == null ? (v.lo + v.hi) / 2 : cam.panX, v.lo, v.hi); }
+function viewPose(name, outPos, outLook) { framePose(name, outPos, outLook); }
+function framePose(name, outPos, outLook) {
   const narrow = camera.aspect < .95; let box, dir;
   if (name === 'roulette') {
     /* the casino corner: the wheel from above, the way you lean over a table */
@@ -58,8 +88,9 @@ function viewPose(name, outPos, outLook) {
   if (sb) { sb.dir.normalize(); outLook.set(sb.box.cx, sb.box.cy, sb.box.cz ?? 0); outPos.copy(outLook).addScaledVector(sb.dir, fitDist(sb.box.w, sb.box.h)); return; }
   if (isCases() && (name === 'shelf' || name === 'browse')) {
     /* the earlier design: the camera stands in front of one bookcase */
-    const u = units[curGroup], H = u ? u.H : 80;
-    box = { cx: u ? u.x : SH.x0, cy: H / 2 + 11 + (narrow ? 6 : 0), w: narrow ? 46 : 62, h: Math.max(H + 38, 64) }; dir = new V3(0, .17, 1);
+    const u = units[curGroup], H = u ? u.H : 80, close = shelfClose();
+    /* (close: the bookcase fills the height, its label on top just inside) */
+    box = { cx: u ? u.x : SH.x0, cy: H / 2 + (close ? 9 : 11) + (narrow ? 6 : 0), w: narrow ? 46 : close ? 54 : 62, h: Math.max(H + (close ? 17 : 38), 64) }; dir = new V3(0, close ? .14 : .17, 1);
     dir.normalize(); outLook.set(box.cx, box.cy, 2); outPos.copy(outLook).addScaledVector(dir, fitDist(box.w, box.h)); return;
   }
   if (name === 'browse') {
@@ -68,6 +99,11 @@ function viewPose(name, outPos, outLook) {
   } else if (name === 'console') {
     /* the TV, the console and the case resting beside it */
     box = narrow ? { cx: CON.x + 8, cy: TABLE.top + 22, w: 104, h: 120 } : { cx: (TV.x + CON.x) / 2 + 14, cy: TABLE.top + 26, w: 168, h: 74 }; dir = new V3(-.06, .2, 1);
+  } else if (name === 'shelf' && closeView()) {
+    /* the shelf as the subject: the row of games big across the screen, the top of the desk below it; the view
+       slides along the shelf with the mouse */
+    const v = closeView(), x = closeX(v);
+    box = narrow ? { cx: x, cy: SHELF.board + 8, w: v.w, h: 110 } : { cx: x, cy: SHELF.board + 11.5, w: v.w, h: 40 }; dir = new V3(0, .08, 1);
   } else {
     /* the reference shot: shelf at the top, table and its things below, a little from above */
     box = narrow ? { cx: SHELF.cx, cy: 108, w: 200, h: 130 } : { cx: SHELF.cx, cy: 108, w: 232, h: 122 }; dir = new V3(0, .14, 1);
@@ -75,7 +111,17 @@ function viewPose(name, outPos, outLook) {
   dir.normalize(); outLook.set(box.cx, box.cy, 0); outPos.copy(outLook).addScaledVector(dir, fitDist(box.w, box.h));
 }
 function setView(n) { cam.view = n; viewPose(n, cam.tPos, cam.tLook); renderInfo(); }
+/* the close view of the wall shelf follows the mouse along it: the left of the screen shows the left end of the
+   shelf, the right the right end. With the pad or the keyboard the game in focus has its own view (browse) */
+function shelfPan() {
+  if (cam.view !== 'shelf' || mode !== 'shelf' || busy) return;
+  const v = closeView(); if (!v) return;
+  let x = closeX(v);
+  if (v.hi - v.lo > .5 && pointer.live && !kbNav && pointer.type === 'mouse') x = lerp(v.lo, v.hi, clamp(((pointer.x + 1) / 2 - .12) / .76, 0, 1));
+  if (cam.panX == null || Math.abs(x - cam.panX) > .05) { cam.panX = x; viewPose('shelf', cam.tPos, cam.tLook); }
+}
 function updateCamera(dt) {
+  shelfPan();
   const a = 1 - Math.exp(-3.2 * dt / SPEED); cam.pos.lerp(cam.tPos, a); cam.look.lerp(cam.tLook, a);
   const wantPar = mode === 'shelf' && !RM && pointer.type === 'mouse' && cam.view === 'shelf';
   cam.par.x += ((wantPar ? pointer.x * 5 : 0) - cam.par.x) * (1 - Math.exp(-3 * dt));
@@ -85,11 +131,12 @@ function updateCamera(dt) {
   const k = cam.snap ? 1 : 1 - Math.exp(-2.5 * dt / SPEED); cam.snap = false;
   /* the cinema light follows you into every room that is not the desk, always from the upper left */
   const roam = cam.view === 'roulette' || isCases() || STAGE.name === 'tv' || (LP.keyOff && (STAGE.name === 'video' || STAGE.name === 'music'));
-  if (roam) { _kl.set(cam.look.x, Math.min(cam.look.y, 70), -4); key.target.position.lerp(_kl, k); _kp.copy(key.target.position).add(LP.keyOff ? _KOFF2.fromArray(LP.keyOff) : _KOFF); key.position.lerp(_kp, k); }
+  const lx = cam.look.x, ly = cam.look.y;
+  if (roam) { _kl.set(lx, Math.min(ly, 70), -4); key.target.position.lerp(_kl, k); _kp.copy(key.target.position).add(LP.keyOff ? _KOFF2.fromArray(LP.keyOff) : _KOFF); key.position.lerp(_kp, k); }
   else { key.target.position.lerp(KEY_AIM, k); key.position.lerp(KEY_POS, k); }
   key.target.updateMatrixWorld();
   const follow = roam;
-  if (typeof shelfFill !== 'undefined') shelfFill.forEach((l, i) => { _kl.set(follow ? cam.look.x + (i ? 22 : -22) : SHELF.cx + (i ? 55 : -60), follow ? cam.look.y + 6 : SHELF.board + 26, follow ? 70 : SHELF.front + 75); l.position.lerp(_kl, k); });
+  if (typeof shelfFill !== 'undefined') shelfFill.forEach((l, i) => { _kl.set(follow ? lx + (i ? 22 : -22) : SHELF.cx + (i ? 55 : -60), follow ? ly + 6 : SHELF.board + 26, follow ? 70 : SHELF.front + 75); l.position.lerp(_kl, k); });
 }
 const _kl = new V3(), _kp = new V3(), _KOFF = new V3(66, 222, 236), _KOFF2 = new V3();
 
@@ -99,9 +146,11 @@ const _kl = new V3(), _kp = new V3(), _KOFF = new V3(66, 222, 236), _KOFF2 = new
 const lens = { k: 0, want: 0, since: 0, lost: 0, px: .5, py: .5, sx: .5, sy: .5, hitT: 0, manual: 1, base: 1 };
 const LENS_Z = { soft: 1.3, on: 1.6, big: 2.4 }, _lv = new V3();
 /* the zoom kept on the shelf whatever you point at: the closer view, times what the wheel has added */
-function lensBaseWant() { return mode === 'shelf' ? (prefs.near === 'on' ? 1.7 : 1) * lens.manual : 1; }
+function lensBaseWant() { return mode === 'shelf' ? (prefs.shelfView === 'near' ? 1.45 : 1) * lens.manual : 1; }
+/* the zoom when pointing at a game: less of it when the shelf is already framed close */
+function lensHoverZ() { const z = LENS_Z[prefs.zoom] || LENS_Z.on; return shelfClose() && cam.view === 'shelf' ? 1 + (z - 1) * .55 : z; }
 /* how much is magnified right now: the hover zoom or the kept one, whichever is more */
-function lensZoomNow() { return Math.min(4.5, Math.max(1 + ((LENS_Z[prefs.zoom] || LENS_Z.on) - 1) * lens.k, lens.base)); }
+function lensZoomNow() { return Math.min(4.5, Math.max(1 + (lensHoverZ() - 1) * lens.k, lens.base)); }
 /* the wheel (or + and -): a zoom that stays until you take it back */
 function zoomBy(f) { lens.manual = clamp(lens.manual * f, 1, 3.2); if (lens.manual < 1.03 && f < 1) lens.manual = 1; }
 /* px/py: the point of the full picture to show (0-1 across and down); sx/sy: where on screen it goes */
@@ -125,6 +174,7 @@ function lensAim(dt) {
   lens.px += (tx - lens.px) * a; lens.py += (ty - lens.py) * a; lens.sx += (sx - lens.sx) * a; lens.sy += (sy - lens.sy) * a;
 }
 function updateLens(dt, now) {
+  /* (the covers in a row are already close: no magnifying glass over them) */
   const can = prefs.zoom !== 'off' && mode === 'shelf' && !busy;
   /* the pad already walks the camera up to the desk shelf and the TV cabinet: no lens on top of that */
   const over = can && hovered && !hovered.disposed && (kbNav ? !(cam.view === 'browse' && !isCases()) : pointer.type === 'mouse');

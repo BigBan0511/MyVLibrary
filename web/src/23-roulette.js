@@ -7,7 +7,9 @@
    ===================================================================== */
 const RL = {
   x: 980, z: 70, top: 78, N: 37, group: new THREE.Group(), pockets: [], pool: [], poolKey: '', filled: false,
-  spinning: false, spin: null, result: null, resultIdx: -1, glowA: 0, lamp: 0, q: '', idle: .14, ballIn: null, hits: []
+  spinning: false, spin: null, result: null, resultIdx: -1, glowA: 0, lamp: 0, q: '', idle: .14, ballIn: null, hits: [],
+  /* the games taken off the wheel after coming out (until you leave the casino); chosen by hand, they are unticked instead */
+  out: new Set()
 };
 const RLW = { rim: 44, trackR: 37.6, rotorR: 33.5, numIn: 29, potIn: 21, numY: 6.2, potY: 5.2, ballR: .95, potR: 25 };
 const RL_ORDER = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
@@ -213,6 +215,7 @@ function rlPool() {
   else if (by === 'preset') L = L.filter(g => (g.presets || []).includes(v));
   else if (by === 'pick') L = L.filter(g => pick.has(g.id));
   if (PLAYNITE && prefs.rlInst === 'on') L = L.filter(g => g.installed);
+  if (by !== 'pick' && RL.out.size) L = L.filter(g => !RL.out.has(g.id));
   return L;
 }
 const rlPoolKeyOf = L => L.map(g => g.id).join(',');
@@ -360,6 +363,7 @@ function rlPlace() {
   RL.x = Math.min(RL.x, 3400); RL.group.position.set(RL.x, 0, RL.z);
 }
 function openRoulette() {
+  /* (it is behind the backdrop while the covers stand in a row) */
   if (mode !== 'shelf' || busy || swapBusy) return;
   sfx.init(); setHovered(null); kbNav = false; if (typeof closeFilterPop === 'function') closeFilterPop();
   rlPlace(); RL.group.visible = true;
@@ -370,10 +374,18 @@ function openRoulette() {
 function closeRoulette() {
   if (mode !== 'roulette') return;
   if (RL.spinning) { RL.spinning = false; RL.spin = null; rlAudio.stop(); }
-  document.documentElement.classList.remove('rl-on'); $('#rlPanel').hidden = true; $('#rlResult').hidden = true;
+  document.documentElement.classList.remove('rl-on'); $('#rlPanel').hidden = true; $('#rlResult').hidden = true; RL.out.clear();
   setMode('shelf'); setView('shelf'); sfx.whoosh(); renderRlBtn();
   setTimeout(() => { if (mode !== 'roulette') RL.group.visible = false; }, 2600);
 }
+/* the one that came out leaves the wheel (unticked, if the games were chosen by hand) and the ball goes again */
+function rlDrop() {
+  const g = RL.result; if (!g || RL.spinning) return;
+  if (rlBy() === 'pick') { prefs.rlPick = (prefs.rlPick || []).filter(id => id !== g.id); savePrefs(); } else RL.out.add(g.id);
+  rlFill(); rlRenderPanel(); renderPrompts();
+  if (rlPool().length) rlSpin(); else toast(T('Ningún juego entra en la ruleta'));
+}
+function rlRestore() { if (RL.spinning || !RL.out.size) return; RL.out.clear(); sfx.tick(); rlChanged(); }
 /* the winner: back to the shelf, to its room, and it comes out into your hands */
 async function rlGo() {
   const g = RL.result; if (!g || RL.spinning) return;
@@ -390,14 +402,15 @@ function rlKey(k) {
   if (RL.spinning) return true;
   if (k === 'Enter') { if (RL.result) rlGo(); else rlSpin(); return true; }
   if (k === ' ' || k === 'f' || k === 'F') { rlSpin(); return true; }
-  if (k === 'm' || k === 'M') { if (RL.result) rlGo(); return true; }
+  /* X (X on the pad too): this one off the wheel, and again */
+  if (k === 'x' || k === 'X' || k === 'm' || k === 'M') { if (RL.result) rlDrop(); return true; }
   if (k === 'ArrowUp' || k === 'ArrowDown') { const L = rlByList(), i = L.findIndex(o => o[0] === rlBy()); rlSetBy(L[(i + (k === 'ArrowDown' ? 1 : -1) + L.length) % L.length][0]); return true; }
   if (k === 'ArrowLeft' || k === 'ArrowRight') { const o = rlOptions(rlBy()); if (o.length > 1) { const i = o.findIndex(x => x[0] === rlVal()); rlSetVal(o[(i + (k === 'ArrowRight' ? 1 : -1) + o.length) % o.length][0]); } return true; }
   return false;
 }
 function rlPrompts() {
   if (RL.spinning) return `<span class="hint">${T('¡No va más!')}</span>`;
-  return (RL.result ? btn(T('Intro'), T('Ir a por él'), 'rlGo', true) + btn(T('Espacio'), T('Tirar otra vez'), 'rlSpin') : btn(T('Intro'), T('Tirar'), 'rlSpin', true))
+  return (RL.result ? btn(T('Intro'), T('Ir a por él'), 'rlGo', true) + btn(T('Espacio'), T('Tirar otra vez'), 'rlSpin') + btn('X', T('Quitar y tirar otra vez'), 'rlDrop') : btn(T('Intro'), T('Tirar'), 'rlSpin', true))
     + `<span class="hint"><kbd>↑</kbd><kbd>↓</kbd> ${T('entre qué')} · <kbd>←</kbd><kbd>→</kbd> ${T('cuál')}</span>` + btn('Esc', T('Volver'), 'rlBack');
 }
 
@@ -410,12 +423,20 @@ function rlCountText(n) {
   if (n > RL_ORDER.length) return T('{0} juegos: en la rueda caben 37 y cambian en cada tirada', n);
   return T(n === 1 ? '{0} juego en la ruleta' : '{0} juegos en la ruleta', n);
 }
+/* the list to choose from: the ones already chosen on top, the rest under them, each part in A–Z order */
 function rlPickRows() {
   const q = RL.q.trim().toLowerCase(), pick = new Set(prefs.rlPick || []);
   let L = rlGames().sort((a, b) => (a.sort || a.t).localeCompare(b.sort || b.t, LANG));
   if (q) L = L.filter(g => g.t.toLowerCase().includes(q));
-  const more = L.length > 400; L = L.slice(0, 400);
-  return L.map(g => `<label><input type="checkbox" data-rlpick="${esc(g.id)}"${pick.has(g.id) ? ' checked' : ''}><span>${esc(g.t)}</span><em>${esc(sysLabel(g))}</em></label>`).join('') + (more ? `<p class="rl-more">${T('Busca para ver el resto')}</p>` : '') + (L.length ? '' : `<p class="rl-more">${T('Ningún juego con ese nombre')}</p>`);
+  let rest = L.filter(g => !pick.has(g.id));
+  const more = rest.length > 400; rest = rest.slice(0, 400);
+  return rest.map(rlPickRow).join('') + (more ? `<p class="rl-more">${T('Busca para ver el resto')}</p>` : '') + (L.length ? '' : `<p class="rl-more">${T('Ningún juego con ese nombre')}</p>`);
+}
+function rlPickRow(g) { const on = (prefs.rlPick || []).includes(g.id); return `<label><input type="checkbox" data-rlpick="${esc(g.id)}"${on ? ' checked' : ''}><span>${esc(g.t)}</span><em>${esc(sysLabel(g))}</em></label>`; }
+/* the chosen ones, always in sight above the list (they leave the list while chosen) */
+function rlChosenRows() {
+  const pick = new Set(prefs.rlPick || []), on = rlGames().filter(g => pick.has(g.id)).sort((a, b) => (a.sort || a.t).localeCompare(b.sort || b.t, LANG));
+  return on.length ? on.map(rlPickRow).join('') : `<p class="rl-more">${T('Marca juegos en la lista de abajo')}</p>`;
 }
 function rlRenderPanel() {
   const el = $('#rlPanel'); if (!el) return;
@@ -425,9 +446,10 @@ function rlRenderPanel() {
   el.innerHTML = `<div class="rl-head"><b>${T('Ruleta')}</b><span>${T('¿Entre qué juegos tiramos?')}</span></div>
     <div class="rl-by" role="radiogroup">${rlByList().map(([v, n]) => `<button type="button" role="radio" data-rlby="${v}" aria-checked="${v === by}"${off}>${T(n)}</button>`).join('')}</div>
     ${opts.length ? `<select id="rlVal" aria-label="${T('Cuál')}"${off}>${opts.map(([v, n, c]) => `<option value="${esc(v)}"${v === val ? ' selected' : ''}>${esc(n)} (${c})</option>`).join('')}</select>` : ''}
-    ${by === 'pick' ? `<div class="rl-pick"><input id="rlQ" type="search" placeholder="${T('Buscar juego')}" value="${esc(RL.q)}" autocomplete="off"><div class="rl-pick-bar"><span id="rlPickN">${T('{0} elegidos', (prefs.rlPick || []).length)}</span><button type="button" data-rl="none"${off}>${T('Ninguno')}</button></div><div class="rl-list" id="rlList">${rlPickRows()}</div></div>` : ''}
+    ${by === 'pick' ? `<div class="rl-pick"><input id="rlQ" type="search" placeholder="${T('Buscar juego')}" value="${esc(RL.q)}" autocomplete="off"><div class="rl-pick-bar"><span id="rlPickN">${T('{0} elegidos', (prefs.rlPick || []).length)}</span><button type="button" data-rl="none"${off}>${T('Ninguno')}</button></div><div class="rl-list rl-chosen" id="rlChosen" aria-label="${T('Elegidos')}">${rlChosenRows()}</div><div class="rl-list" id="rlList">${rlPickRows()}</div></div>` : ''}
     ${PLAYNITE ? `<label class="rl-inst"><input type="checkbox" id="rlInst"${prefs.rlInst === 'on' ? ' checked' : ''}${off}> ${T('Solo los instalados')}</label>` : ''}
     <p class="rl-count" id="rlCount">${rlCountText(pool.length)}</p>
+    ${by !== 'pick' && RL.out.size ? `<p class="rl-out">${T(RL.out.size === 1 ? '{0} quitado de la rueda' : '{0} quitados de la rueda', RL.out.size)} · <button type="button" data-rl="restore"${off}>${T('Volver a ponerlos')}</button></p>` : ''}
     <button type="button" class="rl-spin" data-rl="spin"${pool.length && !RL.spinning ? '' : ' disabled'}>${RL.spinning ? T('¡No va más!') : RL.result ? T('Tirar otra vez') : T('Tirar')}</button>`;
 }
 function rlRenderResult() {
@@ -435,7 +457,7 @@ function rlRenderResult() {
   const g = RL.result; if (mode !== 'roulette' || !g) { el.hidden = true; return; }
   const meta = [sysLabel(g), g.year, g.status ? TD(g.status) : '', g.hours ? fmtH(g.hours) : ''].filter(Boolean).join(' · ');
   el.innerHTML = `<span class="rl-eyebrow">${T('Te toca')}</span><canvas id="rlCover" width="300" height="420"></canvas><h2>${esc(g.t)}</h2><p>${esc(meta)}</p>
-    <div class="rl-acts"><button type="button" class="primary" data-rl="go">${T('Ir a por él')}</button><button type="button" data-rl="again">${T('Tirar otra vez')}</button></div>`;
+    <div class="rl-acts"><button type="button" class="primary" data-rl="go">${T('Ir a por él')}</button><button type="button" data-rl="again">${T('Tirar otra vez')}</button><button type="button" data-rl="drop">${T(rlBy() === 'pick' ? 'Desmarcar y tirar otra vez' : 'Quitar y tirar otra vez')}</button></div>`;
   el.hidden = false;
   /* the whole cover, whatever its shape: a CD case or a big box is not cut down to a DVD's */
   const paint = () => {
@@ -453,6 +475,7 @@ $('#rlPanel').addEventListener('click', e => {
   const a = e.target.closest('[data-rl]'); if (!a || a.disabled) return;
   if (a.dataset.rl === 'spin') rlSpin();
   if (a.dataset.rl === 'none') { prefs.rlPick = []; savePrefs(); rlChanged(); }
+  if (a.dataset.rl === 'restore') rlRestore();
 });
 $('#rlPanel').addEventListener('change', e => {
   if (e.target.id === 'rlVal') { rlSetVal(e.target.value); return; }
@@ -461,12 +484,13 @@ $('#rlPanel').addEventListener('change', e => {
   if (id) {
     const s = new Set(prefs.rlPick || []); if (e.target.checked) s.add(id); else s.delete(id); prefs.rlPick = [...s]; savePrefs();
     if (RL.poolKey !== rlPoolKeyOf(rlPool())) rlFill();
+    const l = $('#rlList'), ch = $('#rlChosen'); if (l) { const y = l.scrollTop; l.innerHTML = rlPickRows(); l.scrollTop = y; } if (ch) ch.innerHTML = rlChosenRows();
     const n = $('#rlPickN'), c = $('#rlCount'), sp = $('#rlPanel .rl-spin'), cnt = rlPool().length;
     if (n) n.textContent = T('{0} elegidos', s.size); if (c) c.textContent = rlCountText(cnt); if (sp) sp.disabled = !cnt;
   }
 });
 $('#rlPanel').addEventListener('input', e => { if (e.target.id !== 'rlQ') return; RL.q = e.target.value; const l = $('#rlList'); if (l) l.innerHTML = rlPickRows(); });
-$('#rlResult').addEventListener('click', e => { const a = e.target.closest('[data-rl]'); if (!a) return; if (a.dataset.rl === 'go') rlGo(); if (a.dataset.rl === 'again') rlSpin(); });
+$('#rlResult').addEventListener('click', e => { const a = e.target.closest('[data-rl]'); if (!a) return; if (a.dataset.rl === 'go') rlGo(); if (a.dataset.rl === 'again') rlSpin(); if (a.dataset.rl === 'drop') rlDrop(); });
 /* the top bar button: into the casino, and back out */
-function renderRlBtn() { const b = $('#rlBtn'); if (!b) return; const on = mode === 'roulette'; b.querySelector('span').textContent = on ? T('Volver') : T('Ruleta'); b.setAttribute('aria-pressed', String(on)); b.disabled = !(on || mode === 'shelf' || mode === 'loading'); }
+function renderRlBtn() { const b = $('#rlBtn'); if (!b) return; const on = mode === 'roulette'; b.querySelector('span').textContent = on ? T('Volver') : T('Ruleta'); b.setAttribute('aria-pressed', String(on)); b.disabled = !(on || (mode === 'shelf' || mode === 'loading')); }
 $('#rlBtn').addEventListener('click', () => { sfx.init(); if (mode === 'roulette') closeRoulette(); else openRoulette(); });

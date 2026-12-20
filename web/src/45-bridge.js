@@ -70,10 +70,12 @@ const LIB = {
     return jobs.length ? Promise.all(jobs).then(() => true) : Promise.resolve(false);
   },
   needsSpineArt(g) { return !!g.scans && ((g.scans.spine && !g.scanLoaded.spine) || (g.scans.full && !g.scanLoaded.full)); },
+  /* the illustrated spines want the background picture, small (films, series and albums keep their own spines) */
+  needsSpineBg(g) { return prefs.spine !== 'plain' && !g.video && !g.music && g.hasBg && !g.bgSmall && !g.bg && !g.bgTried; },
   /* spines need a small cover each: load them a few at a time, nearest first */
   pageShown(list) {
     if (!PLAYNITE) return;
-    this.queue = list.filter(g => g.real && ((g.hasCover && !g.coverSmall) || (g.hasLogo && !g.logo) || this.needsSpineArt(g)));
+    this.queue = list.filter(g => g.real && ((g.hasCover && !g.coverSmall) || (g.hasLogo && !g.logo) || this.needsSpineArt(g) || this.needsSpineBg(g)));
     for (let k = 0; k < 6; k++) this.pump();
     /* the face-out ones show their front: load it straight away */
     navOrder.filter(c => c.faceOut).forEach(c => { this.bigCover(c.g); const S = c.g.scans; if (S && (S.front || S.full)) this.scansFor(c.g, ['front', 'full']).then(n => { if (n) this.refresh(c.g, false); }); });
@@ -84,21 +86,36 @@ const LIB = {
     if (g.hasCover && !g.coverSmall) jobs.push(this.img(this.coverUrl(g, 200)).then(img => { if (img) { g.coverSmall = img; if (!g.palFromCover) { const p = paletteOf(img); if (p) { g.pal = p; g.palFromCover = true; } } } }));
     if (g.hasLogo && !g.logo) jobs.push(this.img(this.logoUrl(g)).then(img => { if (img) g.logo = img; }));
     if (this.needsSpineArt(g)) jobs.push(this.scansFor(g, ['spine', 'full']));
+    if (this.needsSpineBg(g)) { g.bgTried = true; jobs.push(this.img(this.bgUrl(g, 480)).then(img => { if (img) g.bgSmall = img; })); }
     Promise.all(jobs).then(() => { this.loading--; this.refresh(g, false); this.pump(); });
   },
   refresh(g, detail) {
+    /* (in the row of covers every case faces out, and all it shows is its cover: the rest waits until it is in your hands) */
     for (const c of casesOf(g)) { c.dirty = true; c.refreshSpine(); c.edgeTint(); if (detail && c === active || c.faceOut || c === active) c.ensureDetail(); }
   },
   bigCover(g) {
     if (!g.real || !g.hasCover || g.cover || g.bigLoading) return g.bigLoading || Promise.resolve();
     return (g.bigLoading = this.img(this.coverUrl(g, 720)).then(i => { if (i) { g.cover = i; if (!g.palFromCover) { const p = paletteOf(i); if (p) { g.pal = p; g.palFromCover = true; } } } g.bigLoading = null; this.refresh(g, false); }));
   },
+  /* the cover at twice the size, for a case printed fine (the one in your hands, the ones at the front of the row of
+     covers). Only the last few games asked for keep theirs: a library gone through cover by cover would otherwise
+     hold every one of them in memory */
+  hiList: [],
+  shrunk(im, w) { const iw = imgW(im), ih = imgH(im); if (!iw || iw <= w) return im; const c = mkCanvas(w, Math.round(ih * w / iw)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); return c; },
+  hiCover(g) {
+    if (!g.real || !g.hasCover) return Promise.resolve();
+    const i = this.hiList.indexOf(g); if (i >= 0) this.hiList.splice(i, 1); this.hiList.push(g);
+    while (this.hiList.length > 8) { const o = this.hiList.shift(); if (o.coverHi) { this.imgs.delete(this.coverUrl(o, 1440)); if (o.cover === o.coverHi) o.cover = o.coverMid || this.shrunk(o.coverHi, 720); o.coverHi = null; } }
+    if (g.coverHi || g.hiLoading) return g.hiLoading || Promise.resolve();
+    return (g.hiLoading = this.img(this.coverUrl(g, 1440)).then(i => { g.hiLoading = null; if (!i || !this.hiList.includes(g)) return; g.coverMid = g.cover && g.cover !== i ? g.cover : g.coverMid; g.cover = g.coverHi = i; }));
+  },
   /* pointing at a game is a good moment to start loading what its case will need */
   prefetch(g) { if (!PLAYNITE || !g || !g.real) return; this.bigCover(g); if (!g.video && !g.music && !g.detailLoaded && !g.detailLoading) this.detail(g); },
   /* everything the case needs in your hands: the big cover, the background, the description.
      Picking waits a moment for it; whatever arrives later still gets painted on */
   prepare(g, timeout = 1500) {
-    const jobs = [this.bigCover(g), this.scansFor(g, SCAN_KINDS), manualCoverFor(g)];
+    /* (in your hands the case is printed fine: its cover is asked for at twice the size) */
+    const jobs = [hiK() > 1 ? this.hiCover(g) : this.bigCover(g), this.scansFor(g, SCAN_KINDS), manualCoverFor(g)];
     if (g.hasBg && !g.bg) jobs.push(this.img(this.bgUrl(g, 1280)).then(i => { if (i) g.bg = i; }));
     if (!g.detailLoaded && !g.video && !g.music) jobs.push(g.detailLoading || this.detail(g));
     const all = Promise.all(jobs).then(() => { this.refresh(g, true); this.media(g); });
@@ -148,7 +165,7 @@ const LIB = {
       episodes: r.episodes ?? null, hasCover: !!r.hasCover, hasBg: !!r.hasBg, hasLogo: !!r.hasLogo, sessions: r.played ? 1 : 0, installed: true
     });
     g.status = g.kind === 'series' ? (r.played ? VSTAT.watched : r.unplayed === 0 ? VSTAT.watched : r.unplayed != null && r.episodes && r.unplayed < r.episodes ? VSTAT.partial : VSTAT.none) : videoStatus(g);
-    if (old && old.ver !== r.ver) { g.cover = g.coverSmall = g.bg = null; g.palFromCover = false; }
+    if (old && old.ver !== r.ver) { g.cover = g.coverSmall = g.bg = g.coverHi = g.coverMid = null; g.palFromCover = false; }
     g.ver = r.ver || ''; if (!g.pal) g.pal = defaultPal(g.id);
     if (!old) {
       g.wrapped = g.kind === 'movie' ? !g.played && !g.pos && g.last === null : g.status === VSTAT.none && g.last === null;
@@ -233,7 +250,7 @@ const LIB = {
     if (mv !== (g.manualVer || '')) { if (g.pdfDoc) g.pdfDoc.then(d => d.destroy()).catch(() => { }); g.pdfDoc = null; g.manualCover = null; g.manualNew = !!old; }
     g.manualVer = mv;
     g.manualOwn = !!(r.manual && r.manual.own);
-    if (old && old.ver !== r.ver) { g.cover = g.coverSmall = g.bg = null; g.palFromCover = false; }
+    if (old && old.ver !== r.ver) { g.cover = g.coverSmall = g.bg = g.coverHi = g.coverMid = null; g.palFromCover = false; }
     g.ver = r.ver || '';
     if (!g.pal) g.pal = defaultPal(g.id);
     if (!old) {
@@ -352,6 +369,7 @@ const LIB = {
       case 'pad': this.pad(m.button, m.state); break;
       case 'focus': this.focusGame(m.id); break;
       case 'notice': if (m.text) toast(m.text, 2800); break;
+      case 'lb': lbMessage(m); break;
       case 'winState': document.documentElement.classList.toggle('pn-max', !!m.max); break;
       case 'pause': this.paused = true; break;
       case 'resume': this.paused = false; lastT = performance.now(); break;
@@ -361,9 +379,11 @@ const LIB = {
   recent: { key: '', t: 0, from: '' },
   dupe(key, from) { const now = performance.now(), r = this.recent, d = r.key === key && r.from !== from && now - r.t < 160; this.recent = { key, t: now, from }; return d; },
   pad(button, state) {
-    this.hostPad = true; if (state !== 'Pressed') return;
-    gfxWake(); if (showPoke()) return;
-    const map = { A: 'Enter', B: 'Escape', X: 'm', Y: 'f', Start: 'Enter', Back: 'i', LeftShoulder: 'q', RightShoulder: 'e', TriggerLeft: 'z', TriggerRight: 'c', DPadUp: 'ArrowUp', DPadDown: 'ArrowDown', DPadLeft: 'ArrowLeft', DPadRight: 'ArrowRight', LeftStickUp: 'ArrowUp', LeftStickDown: 'ArrowDown', LeftStickLeft: 'ArrowLeft', LeftStickRight: 'ArrowRight' };
+    this.hostPad = true;
+    /* a press counts as someone being there: it wakes the room behind a game and stops the showcase (and does nothing else) */
+    if (state === 'Pressed') { gfxWake(); if (showPoke()) return; }
+    if (state !== 'Pressed') return;
+    const map = { A: 'Enter', B: 'Escape', X: 'm', Y: 'f', Start: 'Enter', Back: 'i', LeftShoulder: 'q', RightShoulder: 'e', TriggerLeft: 'z', TriggerRight: 'c', LeftStick: 'v', RightStick: 'x', DPadUp: 'ArrowUp', DPadDown: 'ArrowDown', DPadLeft: 'ArrowLeft', DPadRight: 'ArrowRight', LeftStickUp: 'ArrowUp', LeftStickDown: 'ArrowDown', LeftStickLeft: 'ArrowLeft', LeftStickRight: 'ArrowRight' };
     const k = map[button]; if (!k) return;
     if (this.dupe(k, 'pad')) return;
     sfx.init();
@@ -388,6 +408,94 @@ const MOCKHOST = {
   lib: null,
   plats: ['PC (Windows)', 'Sony PlayStation', 'Sony PlayStation 2', 'Nintendo Switch', 'Sega Dreamcast', 'Nintendo GameCube', 'Microsoft Xbox 360'],
   post(m) { setTimeout(() => LIB.onMessage(JSON.parse(JSON.stringify(m))), 40); },
+  /* LaunchBox's database, made up (46-lookup.js): the first search downloads it, most games have a sure match (one in
+     five does not), and each picture is drawn on the spot with the game's colours */
+  lbReady: false, lbFiles: new Map(), lbUrls: new Map(), lbN: 0,
+  lbGame(id) { return GAMES.find(g => g.id === id); },
+  lbPics(g, region) {
+    const kinds = ['front', 'back', 'spine', 'full', ...(mediaOf(g) === 'disc' || mediaOf(g) === 'cart' ? ['disc'] : [])], out = [];
+    for (const k of kinds) for (const reg of k === 'spine' || k === 'full' ? [region] : [region, 'North America']) {
+      const file = 'mock' + (++this.lbN) + '-' + k + '.png'; this.lbFiles.set(file, { g, k, reg });
+      out.push({ kind: k, type: k === 'disc' ? (mediaOf(g) === 'cart' ? 'Cart - Front' : 'Disc') : { front: 'Box - Front', back: 'Box - Back', spine: 'Box - Spine', full: 'Box - Full' }[k], region: reg, file });
+    }
+    return out;
+  },
+  lbSure(g) { return GAMES.indexOf(g) % 5 !== 0; },
+  /* the other places (ArtSources.cs), made up too: Steam has the PC games, libretro the consoles', SteamGridDB both,
+     with a key ('mal' stands for one it does not accept); their pictures are whole addresses, fronts only */
+  lbFront(g, host, tag, alt) { const file = host + 'mock' + (++this.lbN) + '.png'; this.lbFiles.set(file, { g, k: 'front', reg: '', tag, alt }); return file; },
+  lbElsewhere(m, g) {
+    const pc = /PC|Windows/i.test(g.plat || 'PC'), name = m.name || g.t, i = GAMES.indexOf(g);
+    if (m.kind === 'steam') {
+      if (!pc) return { results: [] };
+      const big = this.lbFront(g, 'https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/', 'STEAM', false);
+      return { results: [{ id: String(200000 + i), name, sure: !m.name, pictures: [{ kind: 'front', type: '600x900 2x', file: big, thumb: big }, { kind: 'front', type: '600x900', file: this.lbFront(g, 'https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/', 'STEAM', false) }] }] };
+    }
+    if (m.kind === 'sgdb') {
+      if (!m.notes || m.notes === 'mal') return { error: 'key' };
+      const pics = Array.from({ length: 7 }, (_, j) => { const f = this.lbFront(g, 'https://cdn2.steamgriddb.com/grid/', ['SGDB', 'ALT', 'MIN', 'ARTE'][j % 4], j % 2 === 1); return { kind: 'front', type: ['alternate', 'material', 'blurred', 'no_logo'][j % 4], region: j % 3 ? 'en' : 'es', file: f, thumb: f, w: j % 3 === 2 ? 660 : 600, h: j % 3 === 2 ? 930 : 900 }; });
+      return { results: [{ id: String(5000 + i), name, year: g.year || null, sure: !m.name, pictures: pics }, { id: String(9000 + i), name: name + ' (2)', year: (g.year || 2000) + 10, sure: false, pictures: [] }] };
+    }
+    if (pc) return { results: [] };
+    const plat = 'Sony - PlayStation', reg = [['eu', 'Europe'], ['na', 'USA'], ['jp', 'Japan']];
+    return { results: reg.map(([c, n], j) => ({ id: name + ' (' + n + ')', name: name + ' (' + n + ')', platform: plat, sure: j === 0 && !m.name, pictures: [{ kind: 'front', region: c, file: this.lbFront(g, 'https://thumbnails.libretro.com/', c.toUpperCase(), j === 2) }] })) };
+  },
+  lbArt(file, big) {
+    const f = this.lbFiles.get(file); if (!f) return null;
+    const { g, k, reg } = f, s = big ? 1 : .5, p = f.alt ? [g.pal[1], g.pal[0], g.pal[2]] : g.pal, tag = f.tag || (reg === 'North America' ? 'USA' : 'EUR');
+    const W = Math.round((k === 'full' ? 1300 : k === 'spine' ? 90 : k === 'disc' ? 640 : 600) * s), H = Math.round((k === 'disc' ? 640 : 840) * s), c = mkCanvas(W, H), x = c.getContext('2d');
+    x.scale(s, s); const w = W / s, h = H / s;
+    const front = (ox, ow) => { x.fillStyle = lg(x, ox, 0, ox + ow, h, [[0, p[1]], [1, p[0]]]); x.fillRect(ox, 0, ow, h); x.fillStyle = p[2]; x.font = '900 64px Arial'; x.textAlign = 'center'; x.fillText(g.t.slice(0, 14).toUpperCase(), ox + ow / 2, 140, ow - 40); x.fillStyle = 'rgba(0,0,0,.35)'; x.fillRect(ox, h - 70, ow, 70); x.fillStyle = '#fff'; x.font = '700 28px Arial'; x.fillText(tag, ox + ow / 2, h - 25); };
+    const back = (ox, ow) => { x.fillStyle = mix(p[0], '#000000', .35); x.fillRect(ox, 0, ow, h); x.fillStyle = '#fff'; x.font = '800 34px Arial'; x.textAlign = 'left'; x.fillText(g.t.slice(0, 22), ox + 30, 70, ow - 60); for (let i = 0; i < 3; i++) { x.fillStyle = [p[1], p[2], mix(p[1], p[2], .5)][i]; x.fillRect(ox + 30 + i * (ow - 60) / 3, 110, (ow - 80) / 3, 120); } x.fillStyle = 'rgba(255,255,255,.75)'; for (let i = 0; i < 9; i++) x.fillRect(ox + 30, 270 + i * 34, (ow - 60) * (i % 3 === 2 ? .6 : 1), 12); x.fillStyle = '#fff'; x.fillRect(ox + ow - 190, h - 120, 160, 80); x.fillStyle = '#000'; for (let i = 0; i < 40; i++) x.fillRect(ox + ow - 182 + i * 3.6, h - 112, i % 3 ? 1.5 : 2.5, 56); x.fillStyle = '#fff'; x.font = '700 24px Arial'; x.fillText(tag + ' · ' + (g.year || ''), ox + 30, h - 50); };
+    const spine = (ox, ow) => { x.fillStyle = p[1]; x.fillRect(ox, 0, ow, h); x.save(); x.translate(ox + ow / 2 + 10, 40); x.rotate(Math.PI / 2); x.fillStyle = p[2]; x.font = '800 30px Arial'; x.textAlign = 'left'; x.fillText(g.t.toUpperCase(), 0, 0, h - 80); x.restore(); };
+    if (k === 'front') front(0, w);
+    else if (k === 'back') back(0, w);
+    else if (k === 'spine') spine(0, w);
+    else if (k === 'full') { back(0, 600); spine(600, 100); front(700, 600); }
+    else { const r = w / 2; x.fillStyle = mediaOf(g) === 'cart' ? p[1] : '#d9dde2'; x.beginPath(); x.arc(r, r, r - 2, 0, 7); x.fill(); x.fillStyle = lg(x, 0, 0, w, h, [[0, p[1]], [1, p[0]]]); x.beginPath(); x.arc(r, r, r * .86, 0, 7); x.fill(); x.fillStyle = '#fff'; x.font = '800 44px Arial'; x.textAlign = 'center'; x.fillText(g.t.slice(0, 16).toUpperCase(), r, r * .55, w * .7); x.font = '700 22px Arial'; x.fillText(tag, r, r * 1.6); x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(r, r, r * .12, 0, 7); x.fill(); x.globalCompositeOperation = 'source-over'; x.strokeStyle = 'rgba(0,0,0,.25)'; x.lineWidth = 6; x.beginPath(); x.arc(r, r, r * .2, 0, 7); x.stroke(); }
+    return c;
+  },
+  lbArtUrl(file) { if (!this.lbUrls.has(file)) { const c = this.lbArt(file, false); this.lbUrls.set(file, c ? c.toDataURL('image/png') : ''); } return this.lbUrls.get(file); },
+  lbStatus() { this.post({ type: 'lb', act: 'status', ready: this.lbReady, date: this.lbReady ? '2026-12-02' : null, games: this.lbReady ? 98765 : 0 }); },
+  lbEnsure() {
+    if (this.lbReady) return Promise.resolve();
+    return this.lbLoading || (this.lbLoading = new Promise(res => {
+      let k = 0; const step = () => { k += .2; if (k <= 1) { this.post({ type: 'lb', act: 'status', ready: false, busy: 'download', progress: k }); setTimeout(step, 300); } else if (k <= 1.6) { this.post({ type: 'lb', act: 'status', ready: false, busy: 'index', progress: (k - 1) / .6 }); setTimeout(step, 300); } else { this.lbReady = true; this.lbLoading = null; this.lbStatus(); res(); } };
+      step();
+    }));
+  },
+  async lb(m) {
+    const reg = { es: 'Spain', eu: 'Europe', na: 'North America', jp: 'Japan' }[m.data] || 'Europe';
+    if (m.act === 'status') { this.lbStatus(); return; }
+    if (m.act === 'update') { this.lbReady = false; await this.lbEnsure(); return; }
+    if (m.act === 'find' && m.kind) {
+      const g = this.lbGame(m.id), r = g ? this.lbElsewhere(m, g) : { results: [] };
+      setTimeout(() => this.post(Object.assign({ type: 'lb', act: 'found', id: m.id, source: m.kind, query: m.name || (g && g.t) }, r)), 350); return;
+    }
+    if (m.act === 'pics') {
+      const g = this.lbGame(m.id); if (!m.notes || m.notes === 'mal') { this.post({ type: 'lb', act: 'pics', id: m.id, source: 'sgdb', hit: m.url, error: 'key' }); return; }
+      const pictures = g ? Array.from({ length: 3 }, (_, j) => { const f = this.lbFront(g, 'https://cdn2.steamgriddb.com/grid/', 'OTRA', true); return { kind: 'front', type: 'alternate', region: 'en', file: f, thumb: f, w: 600, h: 900 }; }) : [];
+      setTimeout(() => this.post({ type: 'lb', act: 'pics', id: m.id, source: 'sgdb', hit: m.url, pictures }), 300); return;
+    }
+    if (m.act === 'find') {
+      await this.lbEnsure(); const g = this.lbGame(m.id); if (!g) { this.post({ type: 'lb', act: 'found', id: m.id, results: [] }); return; }
+      const name = m.name || g.t, plat = (g.plat || 'Windows').replace('PlayStation', 'Playstation'), sure = this.lbSure(g) && !m.name;
+      const results = [{ id: 1000 + GAMES.indexOf(g), name: sure ? g.t : name, platform: plat, year: g.year || null, score: sure ? 106 : 70, sure, pictures: this.lbPics(g, reg) },
+        { id: 5000 + GAMES.indexOf(g), name: name + ': Edición especial', platform: 'Windows', year: (g.year || 2000) + 3, score: 40, sure: false, pictures: this.lbPics(g, reg).filter(p => p.kind === 'front' || p.kind === 'back') }];
+      setTimeout(() => this.post({ type: 'lb', act: 'found', id: m.id, query: name, results }), 250); return;
+    }
+    if (m.act === 'save') {
+      const c = this.lbArt(m.url, true); if (!c) { this.post({ type: 'lb', act: 'saved', id: m.id, kind: m.kind, file: m.url, ok: false, error: 'no' }); return; }
+      setTimeout(() => { this.receive({ type: 'setArt', id: m.id, kind: m.kind, data: c.toDataURL(m.kind === 'disc' ? 'image/png' : 'image/jpeg', .9) }); this.post({ type: 'lb', act: 'saved', id: m.id, kind: m.kind, file: m.url, ok: true }); }, 300); return;
+    }
+    if (m.act === 'auto') {
+      await this.lbEnsure(); const g = this.lbGame(m.id);
+      if (!g || !this.lbSure(g)) { setTimeout(() => this.post({ type: 'lb', act: 'auto', id: m.id, result: g ? 'unsure' : 'none', saved: [] }), 120); return; }
+      const pics = this.lbPics(g, reg), saved = [];
+      for (const k of String(m.kind || '').split(',')) { const p = pics.find(q => q.kind === k); if (!p) continue; const c = this.lbArt(p.file, true); this.receive({ type: 'setArt', id: m.id, kind: k, data: c.toDataURL(k === 'disc' ? 'image/png' : 'image/jpeg', .9) }); saved.push(k); }
+      setTimeout(() => this.post({ type: 'lb', act: 'auto', id: m.id, result: 'ok', match: g.t, saved }), 200);
+    }
+  },
   iso(days) { return days === null || days === undefined ? null : new Date(Date.now() - days * 864e5).toISOString(); },
   /* a PDF chosen in the card stands for the one Playnite would copy into the game's folder */
   pickManual(id, file) { const r = this.lib.find(q => q.id === id); if (!r) return; r.manual = { v: URL.createObjectURL(file), own: true }; this.post({ type: 'games', games: [r] }); },
@@ -419,6 +527,7 @@ const MOCKHOST = {
   receive(m) {
     if (m.type === 'ndScrobble') console.log('[mock] scrobble', m.id);
     if (m.type === 'setFit') { const r = this.lib.find(q => q.id === m.id); if (!r) return; r.scanFit = Object.assign({}, r.scanFit); if (m.data) r.scanFit[m.kind] = JSON.parse(m.data); else delete r.scanFit[m.kind]; this.post({ type: 'games', games: [r] }); return; }
+    if (m.type === 'lb') { this.lb(m); return; }
     if (m.type === 'setArt') { const r = this.lib.find(q => q.id === m.id); if (!r) return; r.scans = Object.assign({}, r.scans); if (m.data) r.scans[m.kind] = m.data; else delete r.scans[m.kind]; if (r.scanFit && r.scanFit[m.kind]) { r.scanFit = Object.assign({}, r.scanFit); delete r.scanFit[m.kind]; } this.post({ type: 'games', games: [r] }); return; }
     if (m.type === 'game') {
       const r = this.lib.find(q => q.id === m.id); if (!r) return;
@@ -446,7 +555,8 @@ const MOCKHOST = {
     const [, kind, id] = url.split(':'), s = this.src.get(id); if (!s) return null;
     if (s.music) return musicArt(s, 512);
     if (kind === 'logo') { const c = mkCanvas(640, 200), x = c.getContext('2d'); let fs = 120; x.font = `${fs}px ${F.bungee}`; while (x.measureText(s.t).width > 600 && fs > 20) { fs -= 4; x.font = `${fs}px ${F.bungee}`; } x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = fs * .12; x.strokeStyle = s.pal[0]; x.strokeText(s.t, 320, 104); x.fillStyle = s.pal[3]; x.fillText(s.t, 320, 104); return c; }
-    const W = kind === 'bg' ? 960 : 400, H = kind === 'bg' ? 540 : 600, c = mkCanvas(W, H), x = c.getContext('2d');
+    /* (a cover comes at the width asked for, as from Playnite) */
+    const W = kind === 'bg' ? 960 : clamp(+url.split(':')[3] || 400, 200, 1440), H = kind === 'bg' ? 540 : Math.round(W * 1.5), c = mkCanvas(W, H), x = c.getContext('2d');
     drawArt(x, W, H, s, kind === 'bg' ? 7 : 0); gradeArt(x, W, H, rng(1));
     if (kind === 'cover') drawTitle(x, s, W, H, 0);
     return c;

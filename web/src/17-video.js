@@ -67,7 +67,7 @@ function firstUnseen(eps) { const i = eps.findIndex(e => !e.played); return i < 
 
 /* ---------- printed parts ---------- */
 function drawVideoBack(g, coverCanvas) {
-  const [W, H] = coverSize(g), c = mkCanvas(W, H), x = c.getContext('2d'), p = g.pal, pad = W * .07;
+  const [W, H] = coverSize(g), c = printCanvas(W, H), x = c.getContext('2d'), p = g.pal, pad = W * .07;
   x.fillStyle = mix(p[0], '#000000', .35); x.fillRect(0, 0, W, H);
   x.globalAlpha = .22; x.drawImage(coverCanvas, 0, 0, W, H); x.globalAlpha = 1;
   x.fillStyle = lg(x, 0, 0, 0, H, [[0, 'rgba(0,0,0,.45)'], [1, 'rgba(0,0,0,.9)']]); x.fillRect(0, 0, W, H);

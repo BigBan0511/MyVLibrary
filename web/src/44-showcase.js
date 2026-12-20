@@ -9,13 +9,16 @@
    mouse: you are back in the room and at the shelf you were at, unless it
    had a game out, which then stays in your hands.
    Settings → General → Showcase: after 1, 3 or 10 minutes, or never.
+   Walking (20-walk.js) it is you it takes round: it walks you up to each
+   game, and when it stops you are standing where you stood, looking where
+   you looked.
    It only starts with the shelf at rest and its window in use: nothing in
    your hands, no panel open, nothing being typed.
    ===================================================================== */
-const SHOW = { on: false, idle: performance.now(), t: 0, n: 0, own: null, take: false, k: 0, roomT: 0, mx: -1, my: -1, eat: false, home: null };
+const SHOW = { on: false, idle: performance.now(), t: 0, n: 0, own: null, take: false, k: 0, roomT: 0, mx: -1, my: -1, eat: false, home: null, lockT: 0, lockD: 0 };
 function showAfter() { const m = +prefs.attract; return m > 0 ? m * 60000 : 0; }
 function showFree() {
-  return mode === 'shelf' && !busy && !swapBusy && !DECO.on && !(typeof FIT !== 'undefined' && FIT.open) && cam.view !== 'roulette'
+  return mode === 'shelf' && !busy && !swapBusy && !DECO.on && !(typeof FIT !== 'undefined' && FIT.open) && !LBUI.open && cam.view !== 'roulette'
     && !document.documentElement.classList.contains('rl-on') && setPop.hidden && $('#filterPop').hidden && $('#lib').hidden
     && document.activeElement !== $('#q') && navOrder.length > 0 && document.hasFocus() && !document.hidden;
 }
@@ -48,7 +51,8 @@ function showStop() {
 function showPoke() { SHOW.idle = performance.now(); if (!SHOW.on) return false; showStop(); return true; }
 /* the view walks up to a game, the way the pad's focus does, without the pad's tick */
 function showLook(c) {
-  pointer.live = false; focus = c; kbNav = false; setHovered(c); kbNav = true;
+  pointer.live = false; focus = c; kbNav = false; setHovered(c);
+  kbNav = true;
   if (inCabinet()) { cam.browseX = c.home.x; cam.browseRow = c.row; setView('browse'); }
   else if (!isCases()) { cam.browseX = c.home.x; setView('browse'); }
 }
@@ -107,6 +111,14 @@ function showTick(now) {
 }, { capture: true, passive }); });
 ['pointerup', 'click'].forEach(ev => window.addEventListener(ev, e => { if (!SHOW.eat) return; e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); if (ev === 'click') SHOW.eat = false; else setTimeout(() => { SHOW.eat = false; }, 60); }, { capture: true }));
 window.addEventListener('pointermove', e => {
+  /* walking with the mouse held by the view, it stays where it is on the page: what counts is how far it was moved
+     (a few dots in a row, so that a mouse trembling on the table does not count) */
+  if (document.pointerLockElement) {
+    const now = performance.now(); if (now - SHOW.lockT > 500) SHOW.lockD = 0;
+    SHOW.lockT = now; SHOW.lockD += Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0);
+    if (SHOW.lockD >= 8) { SHOW.lockD = 0; showPoke(); }
+    return;
+  }
   if (SHOW.mx < 0) { SHOW.mx = e.clientX; SHOW.my = e.clientY; return; }
   if (Math.abs(e.clientX - SHOW.mx) + Math.abs(e.clientY - SHOW.my) < 8) return;
   SHOW.mx = e.clientX; SHOW.my = e.clientY; showPoke();

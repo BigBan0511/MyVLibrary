@@ -593,6 +593,9 @@ namespace MyVLibrary
                     case "setFit":
                         SetFit(host, m);
                         break;
+                    case "lb":
+                        LaunchBoxAction(host, m);
+                        break;
                     case "manual":
                         ManualAction(host, m);
                         break;

@@ -210,7 +210,7 @@ function layArt(x, img, g, kind, W, H) {
 }
 function drawCover(g) {
   if (g.music) return musicCover(g);
-  const [W, H] = coverSize(g), c = mkCanvas(W, H), x = c.getContext('2d'), r = rng(hash(g.id) + 3);
+  const [W, H] = coverSize(g), c = printCanvas(W, H), x = c.getContext('2d'), r = rng(hash(g.id) + 3);
   if (g.real) {
     const scan = artPart(g, 'front'), src = scan || g.cover || g.coverSmall; if (src) layArt(x, src, g, 'front', W, H); else placeholderArt(x, W, H, g);
     /* lit like printed paper behind plastic, not like a screen */
@@ -226,16 +226,20 @@ function drawCover(g) {
 }
 function finishCover(x, g, W, H, r, real) {
   const c = x.canvas;
-  const band = isClear(g) ? H * .07 : isCard(g) ? H * .06 : H * .052;
-  const blue = g.fmt === 'bluray' || g.fmt === 'bdbox';
-  x.fillStyle = blue ? 'rgba(28,86,184,.95)' : 'rgba(10,10,14,.88)'; x.fillRect(0, 0, W, band);
-  x.fillStyle = g.pal[2]; x.fillRect(0, band, W, 3);
-  x.fillStyle = '#ffffff'; x.textBaseline = 'middle'; x.textAlign = 'left'; x.font = `800 ${Math.round(band * .56)}px ${F.saira}`; setLS(x, 1.5);
-  x.fillText(fmtLabel(g).toUpperCase(), isClear(g) ? W * .11 : W * .04, band * .54);
-  x.textAlign = 'right'; x.font = `700 ${Math.round(band * .36)}px ${F.mono}`; x.fillText('MYVLIBRARY', W * .96, band * .54); setLS(x, 0);
-  x.fillStyle = 'rgba(255,255,255,.9)'; x.beginPath(); x.arc(W * .96 - x.measureText('MYVLIBRARY').width - band * .45, band * .52, band * .2, 0, 7); x.fill();
-  /* 16-bit boxes: four coloured stripes under the band, like the shop copies of the era */
-  if (g.fmt === 'cart') ['#d83a3a', '#e3a02f', '#3aa655', '#3a7bd5'].forEach((c, i) => { x.fillStyle = c; x.fillRect(0, band + 3 + i * H * .007, W, H * .007); });
+  /* the made-up covers get a shop band on top (format and our name); a real game's cover is left as its art,
+     the format is already on the spine */
+  const band = real ? 0 : isClear(g) ? H * .07 : isCard(g) ? H * .06 : H * .052;
+  if (!real) {
+    const blue = g.fmt === 'bluray' || g.fmt === 'bdbox';
+    x.fillStyle = blue ? 'rgba(28,86,184,.95)' : 'rgba(10,10,14,.88)'; x.fillRect(0, 0, W, band);
+    x.fillStyle = g.pal[2]; x.fillRect(0, band, W, 3);
+    x.fillStyle = '#ffffff'; x.textBaseline = 'middle'; x.textAlign = 'left'; x.font = `800 ${Math.round(band * .56)}px ${F.saira}`; setLS(x, 1.5);
+    x.fillText(fmtLabel(g).toUpperCase(), isClear(g) ? W * .11 : W * .04, band * .54);
+    x.textAlign = 'right'; x.font = `700 ${Math.round(band * .36)}px ${F.mono}`; x.fillText('MYVLIBRARY', W * .96, band * .54); setLS(x, 0);
+    x.fillStyle = 'rgba(255,255,255,.9)'; x.beginPath(); x.arc(W * .96 - x.measureText('MYVLIBRARY').width - band * .45, band * .52, band * .2, 0, 7); x.fill();
+    /* 16-bit boxes: four coloured stripes under the band, like the shop copies of the era */
+    if (g.fmt === 'cart') ['#d83a3a', '#e3a02f', '#3aa655', '#3a7bd5'].forEach((c, i) => { x.fillStyle = c; x.fillRect(0, band + 3 + i * H * .007, W, H * .007); });
+  }
   if (!real) {
     drawTitle(x, g, W, H, band);
     const s = W * .1; ageBadge(x, W * .045, H - s * 1.18 - W * .045, s, g.age);
@@ -315,7 +319,7 @@ function featureList(g) {
 function drawBack(g, coverCanvas) {
   if (g.video) return drawVideoBack(g, coverCanvas);
   if (g.music) return musicBack(g, coverCanvas);
-  const [W, H] = coverSize(g), c = mkCanvas(W, H), x = c.getContext('2d'), p = g.pal;
+  const [W, H] = coverSize(g), c = printCanvas(W, H), x = c.getContext('2d'), p = g.pal;
   /* the real back cover, when there is one */
   const real = artPart(g, 'back'); if (real) { layArt(x, real, g, 'back', W, H); return c; }
   const dark = lum(p[0]) < .5, base = dark ? mix(p[0], '#000000', .15) : mix(p[0], '#ffffff', .2);
@@ -394,6 +398,7 @@ function drawRealSpine(g) {
     if (g.hours >= 40) wear(x, W, H, r, clamp(g.hours / 100, .4, 1));
     return c;
   }
+  if (prefs.spine !== 'plain') { const art = spineArtSource(g); if (art) return drawArtSpine(g, art, c, x, W, H, r); }
   const { base, ink, light } = spineColors(g);
   x.fillStyle = lg(x, 0, 0, W, 0, [[0, mix(base, '#000000', .22)], [.18, base], [.82, base], [1, mix(base, '#000000', .22)]]); x.fillRect(0, 0, W, H);
   const wide = isWide(g), bandH = Math.round(W * (wide ? .26 : .78));
@@ -431,6 +436,61 @@ function drawRealSpine(g) {
   } else { x.fillStyle = ink; x.textBaseline = 'middle'; x.fillText(text, 0, size * .04); }
   x.restore();
   x.fillStyle = hexA(ink, .75); x.font = `700 ${Math.round(W * (wide ? .1 : .24))}px ${F.mono}`; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText(g.year ? String(g.year) : initials(g.dev || g.t), W / 2, H - W * .45);
+  if (g.hours >= 40) wear(x, W, H, r, clamp(g.hours / 100, .4, 1));
+  return c;
+}
+/* an illustrated spine: the game's background picture (or, without one, its cover) laid along the spine, the band
+   of it with the most going on; its clear logo on top if there is one, otherwise the title; the platform on top.
+   Like the panoramic spines of the shop copies, so the shelf is read by its pictures and not only by its colours */
+function spineArtSource(g) { return g.bgSmall || g.bg || g.coverSmall || g.cover || null; }
+function spineArtBand(img, frac) {
+  /* where along the picture's height the strip goes: the rows with the most contrast, away from the very edges */
+  const sw = 64, sh = Math.max(8, Math.round(sw * imgH(img) / Math.max(1, imgW(img)))), t = mkCanvas(sw, sh), tx = t.getContext('2d', { willReadFrequently: true });
+  try { tx.drawImage(img, 0, 0, sw, sh); } catch (e) { return .5; }
+  let d; try { d = tx.getImageData(0, 0, sw, sh).data; } catch (e) { return .5; }
+  const row = []; for (let y = 0; y < sh; y++) { let m = 0, v = 0; const L = []; for (let x0 = 0; x0 < sw; x0++) { const i = (y * sw + x0) * 4, l = d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11; L.push(l); m += l; } m /= sw; for (const l of L) v += (l - m) * (l - m); row.push(Math.sqrt(v / sw)); }
+  const win = Math.max(1, Math.round(sh * frac)); let best = .5, bv = -1;
+  for (let y = Math.round(sh * .12); y + win <= Math.round(sh * .9); y++) { let s = 0; for (let k = 0; k < win; k++) s += row[y + k]; const mid = (y + win / 2) / sh, sc = s / win - Math.abs(mid - .5) * 18; if (sc > bv) { bv = sc; best = mid; } }
+  return best;
+}
+function drawArtSpine(g, art, c, x, W, H, r) {
+  const p = g.pal, wide = isWide(g), aw = imgW(art), ah = imgH(art);
+  /* the picture turned on its side: its width runs along the spine, a strip of its height across it */
+  const sc = H / aw, stripH = W / sc, frac = clamp(stripH / ah, .02, 1);
+  if (!g.spineBand || g.spineBand.src !== art) g.spineBand = { src: art, y: spineArtBand(art, frac) };
+  const sy = clamp(g.spineBand.y * ah - stripH / 2, 0, Math.max(0, ah - stripH));
+  x.save(); x.translate(W, 0); x.rotate(Math.PI / 2); x.drawImage(art, 0, sy, aw, Math.min(stripH, ah), 0, 0, H, W); x.restore();
+  /* a touch of the cover's colour over it, darker at the edges so the title reads and the case looks round */
+  const base = spineColors(g).base;
+  x.save(); x.globalCompositeOperation = 'multiply'; x.fillStyle = lg(x, 0, 0, W, 0, [[0, mix(base, '#000000', .4)], [.22, mix(base, '#ffffff', .72)], [.78, mix(base, '#ffffff', .72)], [1, mix(base, '#000000', .4)]]); x.fillRect(0, 0, W, H); x.restore();
+  const bandH = Math.round(W * (wide ? .26 : .78)), foot = W * .9;
+  /* the platform band */
+  const blue = g.fmt === 'bluray' || g.fmt === 'bdbox';
+  x.fillStyle = blue ? '#1c56b8' : '#0b0b0d'; x.fillRect(0, 0, W, bandH);
+  x.fillStyle = '#ffffff'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  let ls = W * (wide ? .2 : .36); const lab = (g.video ? DIMS[g.fmt].label : g.plat || 'PC').toUpperCase(); x.font = `800 ${Math.round(ls)}px ${F.saira}`;
+  while (x.measureText(lab).width > W * .84 && ls > 6) { ls *= .92; x.font = `800 ${Math.round(ls)}px ${F.saira}`; }
+  x.fillText(lab, W / 2, bandH * .54);
+  x.fillStyle = p[2]; x.fillRect(0, bandH, W, Math.max(2, W * .04));
+  const top = bandH + Math.max(2, W * .04), bottom = H - foot;
+  /* the title area gets a soft dark veil so a light picture does not swallow the letters */
+  x.fillStyle = lg(x, 0, 0, W, 0, [[0, 'rgba(0,0,0,0)'], [.5, 'rgba(0,0,0,.3)'], [1, 'rgba(0,0,0,0)']]); x.fillRect(0, top, W, bottom - top);
+  x.save(); x.translate(W / 2, (top + bottom) / 2); x.rotate(-Math.PI / 2);
+  const maxLen = (bottom - top) * .9;
+  if (g.logo && imgW(g.logo) > 0) {
+    const lw = imgW(g.logo), lh = imgH(g.logo), s = Math.min(maxLen / lw, (W * .8) / lh);
+    x.shadowColor = 'rgba(0,0,0,.85)'; x.shadowBlur = W * .12; x.drawImage(g.logo, -lw * s / 2, -lh * s / 2, lw * s, lh * s); x.shadowBlur = 0;
+  } else {
+    const text = g.t.toUpperCase(); let size = W * (wide ? .34 : .62); x.font = `800 ${Math.round(size)}px ${F.saira}`;
+    while (x.measureText(text).width > maxLen && size > 7) { size *= .95; x.font = `800 ${Math.round(size)}px ${F.saira}`; }
+    x.textBaseline = 'middle'; x.shadowColor = 'rgba(0,0,0,.9)'; x.shadowBlur = W * .14; x.fillStyle = '#fffaf0'; x.fillText(text, 0, size * .04);
+    x.shadowBlur = 0; x.lineWidth = Math.max(1, size * .05); x.strokeStyle = 'rgba(0,0,0,.35)'; x.strokeText(text, 0, size * .04); x.fillText(text, 0, size * .04);
+  }
+  x.restore();
+  /* the foot: the year on a dark strip */
+  x.fillStyle = 'rgba(8,8,10,.78)'; x.fillRect(0, bottom, W, foot);
+  x.fillStyle = 'rgba(255,250,240,.85)'; x.font = `700 ${Math.round(W * (wide ? .1 : .24))}px ${F.mono}`; x.textAlign = 'center'; x.textBaseline = 'middle';
   x.fillText(g.year ? String(g.year) : initials(g.dev || g.t), W / 2, H - W * .45);
   if (g.hours >= 40) wear(x, W, H, r, clamp(g.hours / 100, .4, 1));
   return c;
