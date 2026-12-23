@@ -477,7 +477,7 @@ const SET_SECS = {
 function closeSettings() { setPop.hidden = true; setBtn.setAttribute('aria-expanded', 'false'); }
 function renderSettings() {
   /* (what the database of pictures from the internet is up to: 46-lookup.js) */
-  if (PLAYNITE && !setPop.hidden) { lbStatusNote(); lbAskStatus(); }
+  if (PLAYNITE && !setPop.hidden) { lbStatusNote(); lbAskStatus(); bannerNote(); }
   const hasMusic = GAMES.some(g => g.music);
   if (!SET_SECS[prefs.setTab] || (prefs.setTab === 'music' && !hasMusic)) prefs.setTab = 'shelf';
   $('#tabMusic').hidden = !hasMusic;

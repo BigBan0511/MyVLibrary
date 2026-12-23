@@ -682,14 +682,28 @@ namespace MyVLibrary
             ["ps5"] = "sony_playstation5", ["playstation5"] = "sony_playstation5", ["sonyplaystation5"] = "sony_playstation5",
             ["psp"] = "sony_psp", ["playstationportable"] = "sony_psp", ["sonyplaystationportable"] = "sony_psp",
             ["vita"] = "sony_vita", ["psvita"] = "sony_vita", ["playstationvita"] = "sony_vita", ["sonyplaystationvita"] = "sony_vita",
-            ["nes"] = "nintendo_nes", ["famicom"] = "nintendo_nes", ["snes"] = "nintendo_super_nes", ["supernes"] = "nintendo_super_nes", ["superfamicom"] = "nintendo_super_nes", ["nintendosnes"] = "nintendo_super_nes", ["nintendosupernes"] = "nintendo_super_nes",
+            ["nes"] = "nintendo_nes", ["famicom"] = "nintendo_nes", ["snes"] = "nintendo_super_nes", ["supernes"] = "nintendo_super_nes", ["superfamicom"] = "nintendo_super_nes", ["nintendosnes"] = "nintendo_super_nes", ["nintendosupernes"] = "nintendo_super_nes", ["supernintendo"] = "nintendo_super_nes", ["nintendofamilycomputerdisksystem"] = "nintendo_famicom_disk",
             ["n64"] = "nintendo_64", ["gamecube"] = "nintendo_gamecube", ["ngc"] = "nintendo_gamecube", ["gcn"] = "nintendo_gamecube", ["wii"] = "nintendo_wii", ["wiiu"] = "nintendo_wiiu", ["switch"] = "nintendo_switch",
-            ["gb"] = "nintendo_gameboy", ["gameboy"] = "nintendo_gameboy", ["gbc"] = "nintendo_gameboycolor", ["gameboycolor"] = "nintendo_gameboycolor", ["gba"] = "nintendo_gameboyadvance", ["gameboyadvance"] = "nintendo_gameboyadvance",
+            ["gb"] = "nintendo_gameboy", ["gameboy"] = "nintendo_gameboy", ["gbc"] = "nintendo_gameboycolor", ["gameboycolor"] = "nintendo_gameboycolor", ["gameboycolour"] = "nintendo_gameboycolor", ["gba"] = "nintendo_gameboyadvance", ["gameboyadvance"] = "nintendo_gameboyadvance",
             ["nds"] = "nintendo_ds", ["ds"] = "nintendo_ds", ["3ds"] = "nintendo_3ds", ["n3ds"] = "nintendo_3ds",
             ["genesis"] = "sega_genesis", ["megadrive"] = "sega_genesis", ["segamegadrive"] = "sega_genesis", ["mastersystem"] = "sega_mastersystem", ["gamegear"] = "sega_gamegear", ["saturn"] = "sega_saturn", ["dreamcast"] = "sega_dreamcast", ["segacd"] = "sega_cd", ["megacd"] = "sega_cd",
-            ["xbox"] = "xbox", ["xbox360"] = "xbox360", ["xboxone"] = "xbox_one", ["xboxseriesx"] = "xbox_series", ["xboxseriesxs"] = "xbox_series",
+            ["xbox"] = "xbox", ["xbox360"] = "xbox360", ["xboxone"] = "xbox_one", ["xboxseries"] = "xbox_series", ["microsoftxboxseries"] = "xbox_series", ["xboxseriesx"] = "xbox_series", ["xboxseriesxs"] = "xbox_series",
             ["pcengine"] = "nec_turbografx_16", ["turbografx16"] = "nec_turbografx_16", ["neogeo"] = "snk_neogeo_aes"
         };
+
+        /* the same platforms by any of their names, in key form: Playnite's id, LaunchBox's names and the short ones */
+        private static readonly Lazy<Dictionary<string, string>> SpecByName = new Lazy<Dictionary<string, string>>(() =>
+        {
+            var d = new Dictionary<string, string>(StringComparer.Ordinal);
+            void add(string key, string spec) { if (key.Length > 0 && !d.ContainsKey(key)) d[key] = spec; }
+            foreach (var p in PlatformNames) add(PlatformKey(p.Key), p.Key);
+            foreach (var p in PlatformAliases) add(p.Key, p.Value);
+            foreach (var p in PlatformNames) foreach (var n in p.Value) add(PlatformKey(n), p.Key);
+            return d;
+        });
+
+        /// <summary>Playnite's id for a platform by any of its usual names ("PS2", "Sega Mega Drive"), or null.</summary>
+        internal static string SpecOf(string name) => SpecByName.Value.TryGetValue(PlatformKey(name), out var spec) ? spec : null;
 
         /// <summary>The LaunchBox platforms a Playnite game is on (by spec id first, then by name).</summary>
         private static HashSet<int> PlatformsOf(Index ix, IEnumerable<string> specIds, IEnumerable<string> names)

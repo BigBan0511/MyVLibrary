@@ -21,6 +21,8 @@ namespace MyVLibrary
         /* the shape of the face (width / height) it was made for, and whether its proportions were kept */
         public double? a { get; set; }
         public int? l { get; set; }
+        /* 0: this face goes without its strip (the manual's "Instruction manual", the front's platform banner) */
+        public int? b { get; set; }
     }
 
     /// <summary>

@@ -33,6 +33,8 @@ function fitDefault(g, kind, raw, r) {
   if (kind === 'full') { const c = [0, 0, 1, 1]; return { r, c, k: wrapCuts(g, c), lock: false, explicit: false }; }
   /* the manual shows the whole picture */
   if (kind === 'manual' && !manualScan(g)) return { r, c: containRect(imgW(im), imgH(im), faceA(g, kind)), k: null, lock: true, explicit: false, b };
+  /* under its platform's banner, the front starts where the strip ends */
+  if (kind === 'front' && frontBanner(g)) { const [W, H] = coverSize(g); return { r, c: underBanner(imgW(im), imgH(im), W, H, bannerH(g, frontBanner(g), W, H)), k: null, lock: true, explicit: false }; }
   /* a part of the full scan already cut where it was framed fills its face as it is */
   if (raw.wrapCut && raw.exact && !r) return { r, c: [0, 0, 1, 1], k: null, lock: false, explicit: false };
   return { r, c: coverRect(imgW(im), imgH(im), faceA(g, kind)), k: null, lock: true, explicit: false };
@@ -42,6 +44,7 @@ function fitState(g, kind) {
   const f = artFit(g, kind, faceA(g, kind));
   const s = f ? { r: f.r | 0, c: f.c.slice(), k: f.k ? f.k.slice() : null, lock: kind !== 'full' && f.l !== 0, explicit: true } : fitDefault(g, kind, fitImg(g, kind));
   if (kind === 'manual') s.b = manualBand(g) ? 1 : 0;
+  if (kind === 'front' && bannerPic(g)) s.b = frontBanner(g) ? 1 : 0;
   s.dirty = false;
   return (FIT.st[kind] = s);
 }
@@ -91,7 +94,7 @@ function closeFit(save) {
     if (s.explicit) {
       const f = { s: fitSrc(g, kind), r: s.r, c: s.c.map(r4) };
       if (kind === 'full') f.k = s.k.map(r4); else { f.a = r4(faceA(g, kind)); f.l = s.lock ? 1 : 0; }
-      if (kind === 'manual') f.b = s.b === 0 ? 0 : 1;
+      if (kind === 'manual' || (kind === 'front' && s.b === 0)) f.b = s.b === 0 ? 0 : 1;
       g.scanFit = Object.assign({}, g.scanFit, { [kind]: f }); LIB.send('setFit', { id: g.id, kind, data: JSON.stringify(f) }); saved++;
     } else if (g.scanFit && g.scanFit[kind]) {
       g.scanFit = Object.assign({}, g.scanFit); delete g.scanFit[kind]; LIB.send('setFit', { id: g.id, kind, data: '' }); saved++;
@@ -122,7 +125,8 @@ function fitTab(kind) {
     : b('fill', T('Rellenar')) + b('whole', T('Entera')) + b('all', T('Toda la imagen')) + b('trim', T('Detectar bordes')))
     + b('rot', T('Girar 90°')) + b('reset', T('Restablecer'))
     + (full ? '' : `<label class="fit-lock"><input type="checkbox" id="fitLock"> ${T('Mantener la proporción')}</label>`)
-    + (kind === 'manual' && !manualScan(FIT.g) ? `<label class="fit-lock"><input type="checkbox" id="fitBand"> ${T('Con la franja «Manual de instrucciones»')}</label>` : '');
+    + (kind === 'manual' && !manualScan(FIT.g) ? `<label class="fit-lock"><input type="checkbox" id="fitBand"> ${T('Con la franja «Manual de instrucciones»')}</label>` : '')
+    + (kind === 'front' && bannerPic(FIT.g) ? `<label class="fit-lock"><input type="checkbox" id="fitBand"> ${T('Con el banner de la plataforma')}</label>` : '');
   const cut = kind !== 'full' && fitImg(FIT.g, kind) && fitImg(FIT.g, kind).wrapCut;
   $('#fitHelp').textContent = full
     ? T('Arrastra los bordes de fuera hasta lo impreso y las dos líneas hasta los cantos del lomo. Cada parte se estira a su cara: contraportada, lomo y portada.')
@@ -169,6 +173,8 @@ function fitDraw() {
   const L = fitX(s.c[0]), Tt = fitY(s.c[1]), R = fitX(s.c[2]), B = fitY(s.c[3]), W = R - L, H = B - Tt;
   /* what does not go on the case, dimmed */
   x.fillStyle = 'rgba(12,11,10,.66)'; x.beginPath(); x.rect(0, 0, V.cw, V.ch); x.rect(L, Tt, W, H); x.fill('evenodd');
+  /* the platform's banner, where it will cover the picture */
+  if (FIT.tab === 'front' && frontBanner(FIT.g)) { const [w, h] = coverSize(FIT.g); x.save(); x.globalAlpha = .92; x.translate(L, Tt); x.scale(W / w, H / h); drawBanner(x, FIT.g, frontBanner(FIT.g), w, h); x.restore(); }
   /* a disc is round, with its hole */
   if (FIT.tab === 'disc' && mediaOf(FIT.g) === 'disc') {
     x.save(); x.strokeStyle = 'rgba(255,255,255,.7)'; x.setLineDash([5, 4]); x.lineWidth = 1.2;
@@ -206,7 +212,7 @@ function fitPreview() {
   const g = FIT.g, kind = FIT.tab, s = fitCur(), im = fitPic(), iw = imgW(im), ih = imgH(im), dpr = Math.min(2, devicePixelRatio || 1);
   const faces = kind === 'full' ? [['back', T('Contraportada')], ['spine', T('Lomo')], ['front', T('Portada')]] : [[kind, '']];
   const lying = kind === 'spine';
-  const key = kind + '|' + g.fmt + '|' + box.clientWidth + '|' + (kind === 'manual' ? s.b : '');
+  const key = kind + '|' + g.fmt + '|' + box.clientWidth + '|' + (kind === 'manual' || kind === 'front' ? s.b : '');
   if (box.dataset.k !== key) {
     box.dataset.k = key;
     box.innerHTML = faces.map(([f, l]) => `<figure><canvas data-face="${f}"></canvas>${l ? `<figcaption>${esc(l)}</figcaption>` : ''}</figure>`).join('');
@@ -229,6 +235,7 @@ function fitPreview() {
       x.beginPath(); x.arc(W / 2, H / 2, W / 2, 0, 7); x.clip(); artCrop(x, im, c, 0, 0, W, H);
       x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(W / 2, H / 2, W * .065, 0, 7); x.fill();
     } else artCrop(x, im, c, 0, 0, W, H);
+    if (kind === 'front' && frontBanner(g)) { const [w, h] = coverSize(g); x.scale(W / w, H / h); drawBanner(x, g, frontBanner(g), w, h); }
     x.restore();
   });
 }
@@ -314,7 +321,7 @@ function fitSpine(im, c, k) {
 /* ---------- the buttons ---------- */
 function fitTool(t) {
   const g = FIT.g, kind = FIT.tab, s = fitCur(), raw = fitImg(g, kind), im = fitPic(), iw = imgW(im), ih = imgH(im), A = faceA(g, kind);
-  if (t === 'fill') { s.c = coverRect(iw, ih, A); s.lock = true; }
+  if (t === 'fill') { s.c = kind === 'front' && frontBanner(g) ? fitDefault(g, kind, raw, s.r).c : coverRect(iw, ih, A); s.lock = true; }
   else if (t === 'whole') { s.c = containRect(iw, ih, A); s.lock = true; }
   else if (t === 'all') { s.c = [0, 0, 1, 1]; if (kind === 'full') s.k = wrapCuts(g, s.c); else s.lock = false; }
   else if (t === 'split') s.k = wrapCuts(g, s.c);
@@ -330,7 +337,7 @@ function fitTool(t) {
     }
   }
   else if (t === 'rot') Object.assign(s, fitDefault(g, kind, raw, (s.r + 1) % 4));
-  else if (t === 'reset') { Object.assign(s, fitDefault(g, kind, raw)); }
+  else if (t === 'reset') { if (kind === 'front' && bannerPic(g)) s.b = 1; Object.assign(s, fitDefault(g, kind, raw)); }
   if (t !== 'reset') s.explicit = true;
   fitChanged(true);
 }
@@ -401,6 +408,13 @@ fitEl.addEventListener('click', e => {
 fitEl.addEventListener('change', e => {
   const s = fitCur(); if (!s) return;
   if (e.target.id === 'fitLock') { s.lock = e.target.checked; if (s.lock) fitToShape(s); }
+  else if (e.target.id === 'fitBand' && FIT.tab === 'front') {
+    /* a picture nobody has moved goes back to where it goes by itself, with or without the strip */
+    const g = FIT.g, raw = fitImg(g, 'front'), was = fitDefault(g, 'front', raw, s.r).c, still = was.every((v, i) => Math.abs(v - s.c[i]) < .004);
+    s.b = e.target.checked ? 1 : 0; if (still) s.c = fitDefault(g, 'front', raw, s.r).c;
+    const b = $('#fitPrev'); if (b) b.dataset.k = '';
+    if (still && s.b && !s.r) { s.explicit = false; fitChanged(true); return; }
+  }
   else if (e.target.id === 'fitBand') { s.b = e.target.checked ? 1 : 0; const b = $('#fitPrev'); if (b) b.dataset.k = ''; if (s.lock) fitToShape(s); }
   else return;
   s.explicit = true; fitChanged(true);

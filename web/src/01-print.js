@@ -208,27 +208,82 @@ function layArt(x, img, g, kind, W, H) {
   if (kind === 'spine' && !img.wrapCut && imgW(img) > imgH(img)) { x.save(); x.translate(W, 0); x.rotate(Math.PI / 2); coverFit(x, img, 0, 0, H, W); x.restore(); }
   else coverFit(x, img, 0, 0, W, H);
 }
+/* ---------- the platform's banner: a strip across the top of the front, as on the boxes in the shops, from the
+   player's own folder of pictures (47-banners.js); without one, nothing changes ---------- */
+const BANNERS = new Map();   // the platform's name → its picture
+/* the banner of a game's platform. A scan of the real front has its own, and films and records have none */
+function bannerPic(g) { return g.real && !g.video && !g.music && !(g.scans && (g.scans.front || g.scans.full)) ? BANNERS.get(g.platFull) || null : null; }
+/* the same, unless the player took it off this game (in the framing window) */
+function frontBanner(g) {
+  const im = bannerPic(g); if (!im) return null;
+  const s = FIT.open && FIT.g === g && FIT.st.front, k = g.scanFit && g.scanFit.front, f = s || (k && k.s === fitSrc(g, 'front') ? k : null);
+  return f && f.b === 0 ? null : im;
+}
+/* where it starts: a jewel case's hinge covers the left edge */
+function bannerX(g, W) { return isClear(g) ? Math.round(W * .085) : 0; }
+/* a long banner takes the whole width, with the height that gives it; a logo goes in a strip of the usual height */
+function bannerH(g, im, W, H) { const w = W - bannerX(g, W), a = imgW(im) / Math.max(1, imgH(im)); return Math.round(a >= 3.5 ? clamp(w / a, H * .06, H * .19) : H * .115); }
+/* what goes behind a banner that does not fill the strip: the colour of its own ends or, if it is see-through, dark or light, whichever shows it */
+function bannerLook(im) {
+  if (im._look) return im._look;
+  let L = '#101114', R = L, solid = false;
+  try {
+    const w = 96, h = 24, c = mkCanvas(w, h), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, w, h);
+    const d = x.getImageData(0, 0, w, h).data;
+    const end = i => { let r = 0, v = 0, b = 0, n = 0; for (let j = 2; j < h - 2; j++) { const o = (j * w + i) * 4; if (d[o + 3] > 230) { r += d[o]; v += d[o + 1]; b += d[o + 2]; n++; } } return n > 16 ? `rgb(${Math.round(r / n)},${Math.round(v / n)},${Math.round(b / n)})` : null; };
+    const l = end(1), r = end(w - 2);
+    if (l && r) { L = l; R = r; solid = true; }
+    else { let s = 0, n = 0; for (let o = 0; o < d.length; o += 4) { const a = d[o + 3] / 255; s += a * (.3 * d[o] + .59 * d[o + 1] + .11 * d[o + 2]) / 255; n += a; } if (n && s / n < .42) L = R = '#f1eee7'; }
+  } catch (e) { }
+  const k = { L, R, solid }; try { im._look = k; } catch (e) { }
+  return k;
+}
+function drawBanner(x, g, im, W, H) {
+  const X = bannerX(g, W), w = W - X, h = bannerH(g, im, W, H), k = bannerLook(im), iw = imgW(im), ih = imgH(im), pad = k.solid ? 0 : h * .1, sc = Math.min((w - 2 * pad) / iw, (h - 2 * pad) / ih);
+  x.fillStyle = k.L; x.fillRect(0, 0, X + w / 2 + 1, h); x.fillStyle = k.R; x.fillRect(X + w / 2, 0, w / 2, h);
+  x.save(); x.imageSmoothingQuality = 'high';
+  /* (a hair off the exact height is not worth a line of another colour) */
+  if (k.solid && Math.abs(w * ih / iw - h) < 2) x.drawImage(im, X, 0, w, h); else x.drawImage(im, X + (w - iw * sc) / 2, (h - ih * sc) / 2, iw * sc, ih * sc);
+  x.restore();
+  x.fillStyle = 'rgba(0,0,0,.3)'; x.fillRect(0, h, W, Math.max(1, H * .0022));
+  return h;
+}
+/* the part of the cover that goes on the front when nobody has framed it: what fits under the strip, losing more at
+   the foot than at the head, where the title usually is (as a framing: it starts above the picture, where the strip goes). On a CD case, where half of an
+   upright cover is lost anyway, its middle, as without a banner */
+function underFy(h) { return 1 - h < .3 ? .25 : .5; }
+function underBanner(iw, ih, W, H, bh) { const q = coverRect(iw, ih, W / (H - bh)), h = q[3] - q[1], t = (1 - h) * underFy(h); return [q[0], t - h * bh / (H - bh), q[2], t + h]; }
+/* the printed front without its strip, for what is made from it (the disc, the manual) */
+function belowBanner(cv) {
+  if (!cv || !cv.banner) return cv; if (cv._below) return cv._below;
+  const t = Math.round(cv.height * cv.banner), c = mkCanvas(cv.width, cv.height - t); c.getContext('2d').drawImage(cv, 0, -t); return (cv._below = c);
+}
 function drawCover(g) {
   if (g.music) return musicCover(g);
   const [W, H] = coverSize(g), c = printCanvas(W, H), x = c.getContext('2d'), r = rng(hash(g.id) + 3);
   if (g.real) {
-    const scan = artPart(g, 'front'), src = scan || g.cover || g.coverSmall; if (src) layArt(x, src, g, 'front', W, H); else placeholderArt(x, W, H, g);
+    const scan = artPart(g, 'front'), src = scan || g.cover || g.coverSmall, ban = scan ? null : frontBanner(g), bh = ban ? bannerH(g, ban, W, H) : 0;
+    /* with a banner, the cover starts under it, unless the player framed it: then it goes as they left it, with the banner on top */
+    if (!src) { x.save(); x.translate(0, bh); placeholderArt(x, W, H - bh, g); x.restore(); }
+    else if (bh && !artFit(g, 'front', W / H)) artCrop(x, src, underBanner(imgW(src), imgH(src), W, H, bh), 0, 0, W, H);
+    else layArt(x, src, g, 'front', W, H);
+    if (ban) { drawBanner(x, g, ban, W, H); x.canvas.banner = bh / H; }
     /* lit like printed paper behind plastic, not like a screen */
     x.save(); x.globalCompositeOperation = 'soft-light'; x.fillStyle = lg(x, 0, 0, W * .8, H, [[0, 'rgba(255,238,215,.4)'], [.55, 'rgba(128,128,128,0)'], [1, 'rgba(0,0,0,.4)']]); x.fillRect(0, 0, W, H); x.restore();
     /* a scan of the real cover stays as printed: no band of ours, no stickers; only the wear and the jewel case hinge */
     if (scan) { if (g.hours >= 40) wear(x, W, H, r, clamp(g.hours / 100, .4, 1)); if (isClear(g)) jewelHinge(x, W, H); return x.canvas; }
-    return finishCover(x, g, W, H, r, true);
+    return finishCover(x, g, W, H, r, true, bh);
   }
   drawArt(x, W, H, g);
   gradeArt(x, W, H, r);
   vignette(x, W, H, .35);
   return finishCover(x, g, W, H, r, false);
 }
-function finishCover(x, g, W, H, r, real) {
+function finishCover(x, g, W, H, r, real, bh = 0) {
   const c = x.canvas;
-  /* the made-up covers get a shop band on top (format and our name); a real game's cover is left as its art,
-     the format is already on the spine */
-  const band = real ? 0 : isClear(g) ? H * .07 : isCard(g) ? H * .06 : H * .052;
+  /* the made-up covers get a shop band on top (format and our name); a real game's cover is left as its art
+     (the format is already on the spine), under its platform's banner if there is one */
+  const band = real ? bh : isClear(g) ? H * .07 : isCard(g) ? H * .06 : H * .052;
   if (!real) {
     const blue = g.fmt === 'bluray' || g.fmt === 'bdbox';
     x.fillStyle = blue ? 'rgba(28,86,184,.95)' : 'rgba(10,10,14,.88)'; x.fillRect(0, 0, W, band);
@@ -532,7 +587,7 @@ function drawDisc(g, coverCanvas) {
   /* the real disc, scanned or photographed: it fills the label */
   const dk = artPic(g, 'disc'); if (dk) { x.save(); x.beginPath(); x.arc(R, R, R, 0, 7); x.clip(); layArt(x, dk, g, 'disc', S, S); x.restore(); return c; }
   x.save(); x.beginPath(); x.arc(R, R, R, 0, 7); x.clip();
-  if (g.real) { if (coverCanvas) coverFit(x, coverCanvas, 0, 0, S, S, .5, .3); else placeholderArt(x, S, S, g); }
+  if (g.real) { if (coverCanvas) coverFit(x, belowBanner(coverCanvas), 0, 0, S, S, .5, .3); else placeholderArt(x, S, S, g); }
   else { const art = mkCanvas(S, S), ax = art.getContext('2d'); drawArt(ax, S, S, g, 2); gradeArt(ax, S, S, rng(hash(g.id) + 9)); x.drawImage(art, 0, 0); }
   x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(0, 0, S, S);
   x.lineWidth = S * .07; x.strokeStyle = hexA(p[0], .85); x.beginPath(); x.arc(R, R, R - S * .035, 0, 7); x.stroke();
@@ -599,7 +654,7 @@ function manualBand(g) {
 }
 function manualSize(g, band) { const W = 300, H = Math.round(300 * DIMS[g.fmt].man[1] / DIMS[g.fmt].man[0]); return [W, band ? Math.round(H * .72) : H, H]; }
 function drawManualCover(g, coverCanvas) {
-  const [W, ih0, H] = manualSize(g, true), c = mkCanvas(W, H), x = c.getContext('2d');
+  const [W, ih0, H] = manualSize(g, true), c = mkCanvas(W, H), x = c.getContext('2d'); coverCanvas = belowBanner(coverCanvas);
   /* a scan of the real manual, as printed */
   const scan = manualScan(g); if (scan) { layArt(x, scan, g, 'manual', W, H); return c; }
   const band = manualBand(g), ih = band ? ih0 : H;

@@ -164,7 +164,11 @@ namespace MyVLibrary
 
         private void OnListsChanged(object sender, EventArgs e)
         {
-            api.MainView.UIDispatcher.BeginInvoke(new Action(() => Broadcast(Lists("lists"))));
+            api.MainView.UIDispatcher.BeginInvoke(new Action(() =>
+            {
+                Broadcast(Lists("lists"));
+                if (ReferenceEquals(sender, Db.Platforms) && !string.IsNullOrEmpty(plugin.Settings.BannerFolder)) RefreshBanners();
+            }));
         }
 
         private void Schedule()
@@ -512,6 +516,8 @@ namespace MyVLibrary
             message["hostPad"] = host.Kind == ShelfHost.HostKind.Fullscreen;
             message["maximized"] = host.IsMaximized;
             message["front"] = host.IsOnScreen;
+            /* the platform banners arrive on their own once the folder has been read */
+            if (!string.IsNullOrEmpty(plugin.Settings.BannerFolder)) RefreshBanners();
             message["games"] = Db.Games.Where(g => showHidden || !g.Hidden).Select(Record).ToList();
             /* films and series: the kept list now, Jellyfin's fresh one when it answers */
             var video = CachedVideo();
@@ -596,6 +602,9 @@ namespace MyVLibrary
                         break;
                     case "lb":
                         LaunchBoxAction(host, m);
+                        break;
+                    case "banners":
+                        BannersAction(host, m);
                         break;
                     case "manual":
                         ManualAction(host, m);
@@ -927,6 +936,8 @@ namespace MyVLibrary
                 var kind = parts[0];
                 /* the game's real manual, a PDF */
                 if (kind == "manual") return LoadManual(id);
+                /* a platform's banner, from the player's folder */
+                if (kind == "banner") return LoadBanner(id);
 
                 var g = Db.Games.Get(id);
                 if (g == null) return null;

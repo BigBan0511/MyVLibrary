@@ -329,6 +329,7 @@ const LIB = {
       case 'video': this.setVideos(m); break;
       case 'music': this.setMusic(m.music); break;
       case 'games': this.upsert(m.games); break;
+      case 'banners': setBanners(m); break;
       case 'removed': this.remove(m.ids); break;
       case 'lists': this.setLists(m); if (active) renderInfo(true); break;
       case 'detail': {
@@ -530,6 +531,7 @@ const MOCKHOST = {
     if (m.type === 'ndScrobble') console.log('[mock] scrobble', m.id);
     if (m.type === 'setFit') { const r = this.lib.find(q => q.id === m.id); if (!r) return; r.scanFit = Object.assign({}, r.scanFit); if (m.data) r.scanFit[m.kind] = JSON.parse(m.data); else delete r.scanFit[m.kind]; this.post({ type: 'games', games: [r] }); return; }
     if (m.type === 'lb') { this.lb(m); return; }
+    if (m.type === 'banners') { const L = this.plats.filter(p => !/Dreamcast/.test(p)); this.post(m.act === 'pick' ? { type: 'banners', dir: 'D:\\Banners', have: L.length, missing: ['Sega Dreamcast'], map: Object.fromEntries(L.map(p => [p, 'mock:banner:' + p])) } : { type: 'banners', dir: '' }); return; }
     if (m.type === 'setArt') { const r = this.lib.find(q => q.id === m.id); if (!r) return; r.scans = Object.assign({}, r.scans); if (m.data) r.scans[m.kind] = m.data; else delete r.scans[m.kind]; if (r.scanFit && r.scanFit[m.kind]) { r.scanFit = Object.assign({}, r.scanFit); delete r.scanFit[m.kind]; } this.post({ type: 'games', games: [r] }); return; }
     if (m.type === 'game') {
       const r = this.lib.find(q => q.id === m.id); if (!r) return;
@@ -554,7 +556,10 @@ const MOCKHOST = {
   },
   remote() { return null; },
   image(url) {
-    const [, kind, id] = url.split(':'), s = this.src.get(id); if (!s) return null;
+    const [, kind, id] = url.split(':'), s = this.src.get(id);
+    /* a made-up platform banner: its name on a strip */
+    if (kind === 'banner') { const c = mkCanvas(600, 100), x = c.getContext('2d'), dark = hash(id) % 2; x.fillStyle = dark ? '#141619' : '#e9e6df'; x.fillRect(0, 0, 600, 100); x.fillStyle = dark ? '#f3f0ea' : '#1b1c20'; x.font = `800 46px ${F.saira}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(id.toUpperCase(), 300, 54, 540); return c; }
+    if (!s) return null;
     if (s.music) return musicArt(s, 512);
     if (kind === 'logo') { const c = mkCanvas(640, 200), x = c.getContext('2d'); let fs = 120; x.font = `${fs}px ${F.bungee}`; while (x.measureText(s.t).width > 600 && fs > 20) { fs -= 4; x.font = `${fs}px ${F.bungee}`; } x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = fs * .12; x.strokeStyle = s.pal[0]; x.strokeText(s.t, 320, 104); x.fillStyle = s.pal[3]; x.fillText(s.t, 320, 104); return c; }
     /* (a cover comes at the width asked for, as from Playnite) */

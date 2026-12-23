@@ -39,6 +39,9 @@ namespace MyVLibrary
         /// <summary>Allow F12 developer tools inside the shelf (for debugging).</summary>
         public bool DevTools { get => devTools; set => SetValue(ref devTools, value); }
 
+        /// <summary>The player's folder of platform banners, for the strip across the top of the front; empty: no strip.</summary>
+        public string BannerFolder { get; set; } = "";
+
         // ---------- Jellyfin: the video room ----------
         private string jellyfinUrl = "";
         private string jellyfinUser = "";
