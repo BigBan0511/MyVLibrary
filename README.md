@@ -167,7 +167,7 @@ The bar at the bottom always shows the keys for what you can do at that moment.
 
 **Shelf settings** (the Settings button at the top right, a panel with its own search box):
 
-- **Shelf:** design (By system, Wall shelf, Bookcases), what the shelves group by, order, cases on the shelf (Spines, Fronts), shelf view (The whole room, The shelf, Closer), zoom on hover and what the mouse wheel does.
+- **Shelf:** design (By system, Wall shelf, Bookcases), what the shelves group by, order, cases on the shelf (Spines, Fronts), shelf view (The whole room, The shelf, Closer), zoom on hover, what the mouse wheel does and which controllers move the shelf (Known ones, Any controller, No). Steering wheels, gear shifters and pedals never do, and with a game or any other window in front the controller is left alone.
 - **Cases:** spines (Illustrated, Plain), case corners, console formats, shrink wrap (Ask, By hand, Remove itself), pictures from the internet (preferred region, Fill in what is missing, Update the database) and the SteamGridDB key.
 - **Playing:** when you take something out (Studio backdrop, In the room), whether the card starts folded or open, and the trailer (with sound, without sound, no).
 - **Room:** room style and light, sound and effects volume, and the showcase (after how long, or never).

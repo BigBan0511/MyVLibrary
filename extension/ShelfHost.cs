@@ -84,6 +84,7 @@ namespace MyVLibrary
             {
                 hostWindow.Activated += OnWindowActivated;
                 hostWindow.StateChanged += OnWindowActivated;
+                hostWindow.Deactivated += OnWindowDeactivated;
             }
         }
 
@@ -93,6 +94,7 @@ namespace MyVLibrary
             {
                 hostWindow.Activated -= OnWindowActivated;
                 hostWindow.StateChanged -= OnWindowActivated;
+                hostWindow.Deactivated -= OnWindowDeactivated;
                 hostWindow = null;
             }
         }
@@ -102,6 +104,9 @@ namespace MyVLibrary
             if (IsOnScreen) Post(new System.Collections.Generic.Dictionary<string, object> { ["type"] = "activated" });
             PostWindowState();
         }
+
+        /// <summary>Another window is in front (a game, most likely): the page stops listening to the controller.</summary>
+        private void OnWindowDeactivated(object sender, EventArgs e) => Post(new System.Collections.Generic.Dictionary<string, object> { ["type"] = "deactivated" });
 
         /// <summary>Whether the window is maximised, so the page's own window buttons show the right icon.</summary>
         internal bool IsMaximized => (hostWindow ?? Window.GetWindow(this))?.WindowState == WindowState.Maximized;

@@ -144,7 +144,8 @@ namespace MyVLibrary
             if (args.Button == ControllerInput.LeftShoulder) lbDown = pressed;
             if (args.Button == ControllerInput.RightShoulder) rbDown = pressed;
 
-            if (Settings.ControllerToggle && pressed && lbDown && rbDown && (DateTime.Now - lastToggle).TotalMilliseconds > 800)
+            // only with Playnite in front: in a game those two buttons are the game's (on a steering wheel, the gear paddles)
+            if (Settings.ControllerToggle && pressed && lbDown && rbDown && InFront() && (DateTime.Now - lastToggle).TotalMilliseconds > 800)
             {
                 lastToggle = DateTime.Now;
                 if (shelfWindow == null) OpenWindow(null); else shelfWindow.Close();
@@ -155,6 +156,13 @@ namespace MyVLibrary
             {
                 Bridge.ControllerInput(args.Button.ToString(), args.State.ToString());
             }
+        }
+
+        /// <summary>One of Playnite's windows (the shelf's included) is the one in front.</summary>
+        private static bool InFront()
+        {
+            var app = Application.Current;
+            return app == null || !app.Dispatcher.CheckAccess() || app.Windows.OfType<Window>().Any(w => w.IsActive);
         }
 
         // ---------- the window (fullscreen, or desktop from the menus) ----------

@@ -170,17 +170,40 @@ window.addEventListener('keydown', e => {
   sfx.init();
   if (handleKey(e.key)) e.preventDefault();
 });
-const gp = { prev: {}, stickT: 0 };
+/* What is plugged in may not be a controller. A steering wheel, its pedals, a gear lever or a handbrake are in the
+   browser's same list, and they rest with an axis at one end or a button held down, which read as a stick pushed
+   without stopping. The browser calls "standard" the pads whose buttons it knows: only those count, unless Settings
+   says any controller; and never one whose name says it is something else. Every controller there is counts, not just the
+   first of the list (which may well be the wheel) */
+const NOT_PAD = /wheel|volante|pedal|shifter|gear ?(stick|box|lever)|hand ?brake|throttle|rudder|yoke|flight|hotas|guitar|drum|dance|fanatec|moza|simucube|simagic|heusinkveld|cammus|asetek|driving force|\bg(25|27|29|920|923)\b/i;
+const PAD_KEYS = { 0: 'Enter', 1: 'Escape', 2: 'm', 3: 'f', 4: 'q', 5: 'e', 6: 'z', 7: 'c', 8: 'i', 9: 'Enter', 10: 'v', 11: 'x', 12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight' };
+const gp = { by: new Map(), stickT: 0 };
+function padList() {
+  if (prefs.pad === 'off') return [];
+  let pads; try { pads = navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) { return []; }
+  return Array.from(pads || []).filter(p => p && p.connected !== false && (p.mapping === 'standard' || prefs.pad === 'any') && !NOT_PAD.test(p.id || ''));
+}
+/* the shelf is the window in front: with a game (or anything else) before it, the controller is for that */
+function inFront() { return document.hasFocus() || LIB.front === true; }
 function pollGamepad(dt) {
   if (LIB.hostPad) return;
-  let pads; try { pads = navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) { return; }
-  const p = pads && Array.from(pads).find(Boolean); if (!p) return;
-  const map = { 0: 'Enter', 1: 'Escape', 2: 'm', 3: 'f', 4: 'q', 5: 'e', 6: 'z', 7: 'c', 8: 'i', 9: 'Enter', 10: 'v', 11: 'x', 12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight' };
-  const ax = p.axes[0] || 0, ay = p.axes[1] || 0; gp.stickT -= dt;
-  /* the pad counts as someone being there: it wakes the room behind a game and stops the showcase (that press does nothing else) */
-  if (p.buttons.some(b => b && b.pressed) || Math.abs(ax) > .5 || Math.abs(ay) > .5 || Math.abs(p.axes[2] || 0) > .5 || Math.abs(p.axes[3] || 0) > .5) { gfxWake(); if (showPoke()) { for (const k in map) gp.prev[k] = !!(p.buttons[k] && p.buttons[k].pressed); gp.stickT = .3; return; } }
-  for (const k in map) { const on = !!(p.buttons[k] && p.buttons[k].pressed); if (on && !gp.prev[k]) { sfx.init(); handleKey(map[k]); } gp.prev[k] = on; }
-  if (gp.stickT <= 0 && (Math.abs(ax) > .6 || Math.abs(ay) > .6)) { gp.stickT = .16; handleKey(Math.abs(ax) > Math.abs(ay) ? (ax > 0 ? 'ArrowRight' : 'ArrowLeft') : (ay > 0 ? 'ArrowDown' : 'ArrowUp')); }
+  const here = inFront(), pads = padList(); gp.stickT -= dt;
+  for (const k of gp.by.keys()) if (!pads.some(p => p.index + '|' + p.id === k)) gp.by.delete(k);
+  for (const p of pads) {
+    const key = p.index + '|' + p.id, known = p.mapping === 'standard', on = k => !!(p.buttons[k] && p.buttons[k].pressed);
+    let s = gp.by.get(key);
+    /* (of a device that is not a known pad, what is held down when it appears is how it rests) */
+    if (!s) { gp.by.set(key, s = { down: {}, free: [], far: 0 }); if (!known) for (const k in PAD_KEYS) s.down[k] = on(k); }
+    /* an axis counts once it has been seen at rest in the middle */
+    const ax = [0, 1, 2, 3].map(i => { const v = p.axes[i] || 0; if (Math.abs(v) < .35) s.free[i] = true; return s.free[i] ? v : 0; });
+    s.far = Math.abs(ax[0]) > .6 || Math.abs(ax[1]) > .6 ? s.far + dt : 0;
+    if (!known && s.far > 3) { s.free = []; ax.fill(0); }
+    if (!here) { for (const k in PAD_KEYS) s.down[k] = on(k); continue; }
+    /* the pad counts as someone being there: it wakes the room behind a game and stops the showcase (that press does nothing else) */
+    if (p.buttons.some(b => b && b.pressed) || ax.some(v => Math.abs(v) > .5)) { gfxWake(); if (showPoke()) { for (const k in PAD_KEYS) s.down[k] = on(k); gp.stickT = .3; return; } }
+    for (const k in PAD_KEYS) { const o = on(k); if (o && !s.down[k]) { sfx.init(); handleKey(PAD_KEYS[k]); } s.down[k] = o; }
+    if (gp.stickT <= 0 && (Math.abs(ax[0]) > .6 || Math.abs(ax[1]) > .6)) { gp.stickT = .16; handleKey(Math.abs(ax[0]) > Math.abs(ax[1]) ? (ax[0] > 0 ? 'ArrowRight' : 'ArrowLeft') : (ax[1] > 0 ? 'ArrowDown' : 'ArrowUp')); }
+  }
 }
 function onResize() {
   renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();

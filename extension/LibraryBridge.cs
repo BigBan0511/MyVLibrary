@@ -511,6 +511,7 @@ namespace MyVLibrary
             message["running"] = running.Select(r => new Dictionary<string, object> { ["id"] = r.Key.ToString(), ["seconds"] = (int)(DateTime.Now - r.Value).TotalSeconds }).ToList();
             message["hostPad"] = host.Kind == ShelfHost.HostKind.Fullscreen;
             message["maximized"] = host.IsMaximized;
+            message["front"] = host.IsOnScreen;
             message["games"] = Db.Games.Where(g => showHidden || !g.Hidden).Select(Record).ToList();
             /* films and series: the kept list now, Jellyfin's fresh one when it answers */
             var video = CachedVideo();

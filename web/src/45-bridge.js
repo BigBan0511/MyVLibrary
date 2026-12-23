@@ -48,7 +48,7 @@ function paletteOf(img) {
 }
 
 const LIB = {
-  pending: new Map(), pendingFetch: new Map(), fetched: new Map(), imgs: new Map(), queue: [], loading: 0, statusIds: {}, catIds: {}, booted: null, bootRes: null, hostPad: false, paused: false,
+  pending: new Map(), pendingFetch: new Map(), fetched: new Map(), imgs: new Map(), queue: [], loading: 0, statusIds: {}, catIds: {}, booted: null, bootRes: null, hostPad: false, front: null, paused: false,
   send(type, data = {}) { const m = Object.assign({ type }, data); try { if (HOST) HOST.postMessage(m); else if (MOCK) MOCKHOST.receive(m); } catch (e) { console.error(e); } },
   boot() { this.booted = new Promise(res => { this.bootRes = res; }); this.send('ready', { version: 1 }); return this.booted; },
   /* films and series: their pictures come from Jellyfin, through the extension */
@@ -270,7 +270,7 @@ const LIB = {
     if (m.platforms) PLATFORMS = m.platforms.map(p => ({ id: p.id, name: p.name || '' })).filter(p => p.name).sort((a, b) => a.name.localeCompare(b.name, LANG));
   },
   load(m) {
-    this.setLists(m); PN_STATE.mode = m.mode || 'desktop'; this.hostPad = !!m.hostPad; this.running = m.running || []; if (m.lang) setLang(m.lang);
+    this.setLists(m); PN_STATE.mode = m.mode || 'desktop'; this.hostPad = !!m.hostPad; if ('front' in m) this.front = !!m.front; this.running = m.running || []; if (m.lang) setLang(m.lang);
     document.documentElement.classList.toggle('pn-fullscreen', PN_STATE.mode === 'fullscreen');
     /* in the sidebar the page covers Playnite's own window buttons: it draws its own */
     document.documentElement.classList.toggle('pn-desktop', PN_STATE.mode === 'desktop'); document.documentElement.classList.toggle('pn-max', !!m.maximized);
@@ -358,7 +358,9 @@ const LIB = {
       case 'cancelled': if (PN_STATE.running === m.id) this.eject({ auto: true, msg: T('Playnite ha cancelado el arranque.') }, true); break;
       case 'notInstalled': if (PN_STATE.running === m.id) this.eject({ auto: true, msg: T('No está instalado: Playnite se encarga de instalarlo.') }, true); break;
       case 'failed': if (PN_STATE.running === m.id) this.eject({ auto: true, msg: m.reason || T('No se ha podido arrancar.') }, true); break;
-      case 'activated': if (this.onShown) this.onShown(); break;
+      case 'activated': this.front = true; if (this.onShown) this.onShown(); break;
+      /* another window came to the front (a game, most likely): the controller is no longer for the shelf */
+      case 'deactivated': this.front = false; break;
       case 'fetched': { const res = this.pendingFetch.get(m.url); if (res) { this.pendingFetch.delete(m.url); res(m.local || null); } break; }
       case 'jfSeasons': { const res = this.pending.get('S:' + m.id); if (res) res((m.seasons || []).map(x => ({ id: x.id, idx: x.idx ?? 1, name: x.name || T('Temporada {0}', x.idx ?? 1), year: x.year || null, count: x.count ?? null }))); break; }
       case 'jfEpisodes': { const res = this.pending.get('E:' + m.season); if (res) res((m.episodes || []).map(e => ({ id: e.id, n: e.n ?? null, season: e.season ?? null, t: e.name || '', runtime: e.runtime || 0, played: !!e.played, pos: e.pos || 0 }))); break; }

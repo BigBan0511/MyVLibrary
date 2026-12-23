@@ -167,7 +167,7 @@ La barra de abajo enseña siempre las teclas de lo que puedes hacer en ese momen
 
 **Ajustes de la estantería** (el botón Ajustes de arriba a la derecha, un panel con su propio buscador):
 
-- **Estantería:** diseño (Salas por sistema, Balda de pared, Estanterías), cómo se agrupan los estantes, orden, cajas en la balda (Lomos, Portadas), vista de la estantería (Toda la sala, La estantería, Más cerca), zoom al pasar por encima y qué hace la rueda del ratón.
+- **Estantería:** diseño (Salas por sistema, Balda de pared, Estanterías), cómo se agrupan los estantes, orden, cajas en la balda (Lomos, Portadas), vista de la estantería (Toda la sala, La estantería, Más cerca), zoom al pasar por encima, qué hace la rueda del ratón y qué mandos mueven la estantería (Los conocidos, Cualquier mando, No). Los volantes, las palancas de cambios y los pedales no la mueven nunca, y con un juego u otra ventana delante el mando se deja en paz.
 - **Cajas:** lomos (Ilustrados, Lisos), esquinas de las cajas, formato en consolas, precinto (Preguntar, A mano, Quitar solo), imágenes de internet (región preferida, Rellenar lo que falte, Actualizar la base de datos) y la clave de SteamGridDB.
 - **Al jugar:** qué pasa al sacar algo de la estantería (Fondo de estudio, En la habitación), si la ficha sale plegada o abierta y el tráiler (con sonido, sin sonido, no).
 - **Sala:** ambiente y luz, sonido y volumen de los efectos, y el escaparate (a los cuántos minutos, o nunca).
