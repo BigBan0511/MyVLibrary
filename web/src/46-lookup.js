@@ -182,7 +182,7 @@ function lbRenderState() {
     return;
   }
   if (LBUI.err === 'key') { body.innerHTML = lbKeyForm(!!sgdbKey()); return; }
-  if (LBUI.err) { body.innerHTML = `<div class="lb-wait" role="status"><p>${LBUI.err === 'cancelled' ? T('Cancelado.') : T('No se ha podido buscar: {0}', esc(LBUI.err))}</p><button type="button" class="gact" data-lbretry="1">${T('Reintentar')}</button></div>`; return; }
+  if (LBUI.err) { body.innerHTML = `<div class="lb-wait" role="status"><p>${LBUI.err === 'cancelled' ? T('Cancelado.') : /^down\b/.test(LBUI.err) ? T('libretro no responde ahora mismo. Prueba otra vez dentro de un rato.') : T('No se ha podido buscar: {0}', esc(LBUI.err))}</p><button type="button" class="gact" data-lbretry="1">${T('Reintentar')}</button></div>`; return; }
   if (!LBUI.hits.length) {
     const none = src === 'libretro' ? T('No aparece en las listas de libretro con ese nombre. Solo tienen consolas antiguas; prueba con otro nombre (el original, sin subtítulo…).') : src === 'steam' ? T('No aparece en la tienda de Steam con ese nombre. Prueba con otro arriba (el original, sin subtítulo…).') : T('No aparece en la base de datos con ese nombre. Prueba con otro arriba (el original, sin subtítulo…).');
     body.innerHTML = `<div class="lb-wait" role="status"><p>${none}</p></div>`; return;

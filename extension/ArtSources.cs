@@ -17,7 +17,8 @@ namespace MyVLibrary
     ///   sgdb       SteamGridDB, covers made by its users in many styles; it asks for a key of your own (free, from
     ///              its website: Preferences, API)
     ///   libretro   the libretro thumbnails: box fronts of the consoles of old, by the exact names of the No-Intro
-    ///              and Redump lists; the list of each console is read once and kept for a month
+    ///              and Redump lists; the list of each console is read once and kept for a month. When its server is
+    ///              down, the same lists and pictures come from its copy on GitHub
     /// Every one answers with the same shape as LaunchBox's results; a picture's "file" is the address to fetch it from,
     /// and only addresses on the hosts below are ever fetched.
     /// </summary>
@@ -30,6 +31,8 @@ namespace MyVLibrary
         internal static string SteamCdn = "https://shared.cloudflare.steamstatic.com/store_item_assets/";
         internal static string SgdbApi = "https://www.steamgriddb.com/api/v2/";
         internal static string LibretroRoot = "https://thumbnails.libretro.com/";
+        internal static string LibretroGitApi = "https://api.github.com/repos/libretro-thumbnails/";
+        internal static string LibretroGitRaw = "https://raw.githubusercontent.com/libretro-thumbnails/";
 
         private static readonly string[] Hosts =
         {
@@ -64,7 +67,10 @@ namespace MyVLibrary
         {
             if (string.IsNullOrEmpty(url) || url.Length > 600) return false;
             if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme != Uri.UriSchemeHttps) return false;
-            return Hosts.Contains(u.Host.ToLowerInvariant());
+            var host = u.Host.ToLowerInvariant();
+            /* (anyone can keep files on GitHub: only libretro's) */
+            if (host == "raw.githubusercontent.com") return u.AbsolutePath.StartsWith("/libretro-thumbnails/", StringComparison.Ordinal);
+            return Hosts.Contains(host);
         }
 
         public static async Task<Tuple<byte[], string>> PictureAsync(string url, CancellationToken ct)
@@ -362,47 +368,189 @@ namespace MyVLibrary
 
         private static readonly Regex Href = new Regex("href=\"([^\"]+\\.png)\"", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-        /// <summary>The boxes in libretro's list for the game's console whose names are this game, the preferred region first.</summary>
+        /* one box of a list: its name, and whether that file is only a link holding the name of another one (GitHub has those) */
+        private sealed class Box
+        {
+            public string Name;
+            public bool Link;
+            public int Score;
+        }
+
+        private static string LibretroRepo(string sys) => sys.Replace(' ', '_');
+
+        /// <summary>
+        /// The boxes in libretro's list for the game's console whose names are this game, the preferred region first.
+        /// They come from libretro's server; when it does not answer (or has the list but no longer the pictures), from
+        /// its copy on GitHub.
+        /// </summary>
         public static async Task<List<Hit>> LibretroAsync(string dir, string name, IList<string> specIds, string region, CancellationToken ct)
         {
-            var hits = new List<Hit>();
             var sys = (specIds ?? new List<string>()).Select(s => Libretro.TryGetValue(s, out var v) ? v : null).FirstOrDefault(v => v != null);
-            if (sys == null || string.IsNullOrWhiteSpace(name)) return hits;
-            var names = await LibretroListAsync(dir, sys, ct).ConfigureAwait(false);
+            if (sys == null || string.IsNullOrWhiteSpace(name)) return new List<Hit>();
+            var kept = KeptList(LibretroFile(dir, sys, ""), false);
+            /* (its list already came from GitHub, this month: the server that did not answer is not waited for again) */
+            var list = kept == null && KeptList(LibretroFile(dir, sys, "-github"), false) != null ? null : kept ?? await LibretroServerAsync(dir, sys, ct).ConfigureAwait(false);
+            if (list != null)
+            {
+                var hits = LibretroHits(LibretroPick(list, name, region), sys, LibretroRoot + Uri.EscapeDataString(sys) + "/Named_Boxarts/");
+                if (hits.Count == 0 || await ThereAsync(hits[0].Pictures[0].File, ct).ConfigureAwait(false)) return hits;
+            }
+
+            var root = LibretroGitRaw + Uri.EscapeDataString(LibretroRepo(sys)) + "/HEAD/Named_Boxarts/";
+            var boxes = LibretroPick(await LibretroGitAsync(dir, sys, ct).ConfigureAwait(false), name, region);
+            await Task.WhenAll(boxes.Where(b => b.Link).Select(b => FollowAsync(b, root, ct))).ConfigureAwait(false);
+            return LibretroHits(boxes, sys, root);
+        }
+
+        /* the lists put the article after the title, even with a subtitle: "Legend of Zelda, The - Ocarina of Time (Europe)",
+           and "_" for what a file name cannot have: "Sonic _ Knuckles"
+           (and so may a library made from the files' names: both sides are read the same way) */
+        private static readonly Regex Article = new Regex(@"^([^(]+?), (The|An|A|El|La|Los|Las|Le|Les|L'|Der|Die|Das|Il|Lo|Gli|I|O|Os|As)(?= - | \(|$)", RegexOptions.Compiled);
+        private static string Title(string n) => Article.Replace(n, "$2 $1").Replace(" _ ", " & ");
+
+        private static List<Box> LibretroPick(List<string> names, string name, string region)
+        {
+            name = Title(name.Trim());
             var key = LaunchBoxDb.Key(name);
             var main = LaunchBoxDb.MainKey(name);
-            var order = new[] { region ?? "", "es", "eu", "na", "jp", "" }.Where(r => r != null).Distinct().ToList();
-            var found = names.Select(n => new { n, k = LaunchBoxDb.Key(n) })
-                .Select(x => new { x.n, score = x.k == key ? 2 : main.Length > 0 && (LaunchBoxDb.MainKey(x.n) == main || x.k.StartsWith(key + " ")) ? 1 : 0 })
-                .Where(x => x.score > 0)
-                .OrderByDescending(x => x.score).ThenBy(x => { var i = order.IndexOf(RegionOf(x.n)); return i < 0 ? 99 : i; }).ThenBy(x => x.n.Length)
+            var order = new[] { region ?? "", "es", "eu", "na", "jp", "" }.Distinct().ToList();
+            return names.Select(n => new Box { Name = n.TrimStart('/'), Link = n[0] == '/' })
+                .Select(b =>
+                {
+                    var title = Title(b.Name);
+                    var k = LaunchBoxDb.Key(title);
+                    b.Score = k == key ? 2 : main.Length > 0 && (LaunchBoxDb.MainKey(title) == main || k.StartsWith(key + " ")) ? 1 : 0;
+                    return b;
+                })
+                .Where(b => b.Score > 0)
+                .OrderByDescending(b => b.Score).ThenBy(b => { var i = order.IndexOf(RegionOf(b.Name)); return i < 0 ? 99 : i; }).ThenBy(b => b.Name.Length)
                 .Take(8).ToList();
-            foreach (var x in found)
+        }
+
+        private static List<Hit> LibretroHits(List<Box> boxes, string sys, string root)
+        {
+            var hits = new List<Hit>();
+            foreach (var b in boxes)
             {
-                var url = LibretroRoot + Uri.EscapeDataString(sys) + "/Named_Boxarts/" + Uri.EscapeDataString(x.n) + ".png";
-                hits.Add(new Hit { Id = x.n, Name = x.n, Platform = sys, Sure = x.score == 2 && x == found[0], Pictures = { new Pic { File = url, Thumb = url, Region = RegionOf(x.n) } } });
+                /* (a link that led nowhere) */
+                if (b.Link) continue;
+                var url = root + Uri.EscapeDataString(b.Name) + ".png";
+                /* (two names for the same picture: once is enough) */
+                if (hits.Any(h => h.Pictures[0].File == url)) continue;
+                hits.Add(new Hit { Id = b.Name, Name = b.Name, Platform = sys, Sure = b.Score == 2 && hits.Count == 0, Pictures = { new Pic { File = url, Thumb = url, Region = RegionOf(b.Name) } } });
             }
 
             return hits;
         }
 
-        private static async Task<List<string>> LibretroListAsync(string dir, string sys, CancellationToken ct)
+        /// <summary>A link's box becomes the one it leads to.</summary>
+        private static async Task FollowAsync(Box box, string root, CancellationToken ct)
+        {
+            try
+            {
+                using (var http = LaunchBoxDb.NewClient(TimeSpan.FromSeconds(15)))
+                {
+                    for (var i = 0; i < 3 && box.Link; i++)
+                    {
+                        using (var res = await http.GetAsync(root + Uri.EscapeDataString(box.Name) + ".png", ct).ConfigureAwait(false))
+                        {
+                            res.EnsureSuccessStatusCode();
+                            /* (the last step: what the link before led to is a picture) */
+                            if ((res.Content.Headers.ContentType?.MediaType ?? "").StartsWith("image/")) { box.Link = false; return; }
+                            var to = (await res.Content.ReadAsStringAsync().ConfigureAwait(false)).Trim();
+                            to = to.Substring(to.LastIndexOf('/') + 1);
+                            if (to.Length > 300 || !to.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) return;
+                            box.Name = to.Substring(0, to.Length - 4);
+                        }
+                    }
+                }
+            }
+            catch when (!ct.IsCancellationRequested)
+            {
+            }
+        }
+
+        /// <summary>Whether an address still has its picture.</summary>
+        private static async Task<bool> ThereAsync(string url, CancellationToken ct)
+        {
+            try
+            {
+                using (var http = LaunchBoxDb.NewClient(TimeSpan.FromSeconds(10)))
+                using (var req = new HttpRequestMessage(HttpMethod.Head, url))
+                using (var res = await http.SendAsync(req, ct).ConfigureAwait(false)) return res.IsSuccessStatusCode;
+            }
+            catch when (!ct.IsCancellationRequested)
+            {
+                return false;
+            }
+        }
+
+        private static string LibretroFile(string dir, string sys, string more)
         {
             var folder = Path.Combine(dir, "libretro");
             Directory.CreateDirectory(folder);
-            var file = Path.Combine(folder, Regex.Replace(sys, @"[^A-Za-z0-9]+", "_") + ".txt");
-            if (File.Exists(file) && DateTime.UtcNow - File.GetLastWriteTimeUtc(file) < TimeSpan.FromDays(30)) return File.ReadAllLines(file).Where(l => l.Length > 0).ToList();
+            return Path.Combine(folder, Regex.Replace(sys, @"[^A-Za-z0-9]+", "_") + more + ".txt");
+        }
+
+        private static List<string> KeptList(string file, bool evenOld)
+        {
+            if (!File.Exists(file) || (!evenOld && DateTime.UtcNow - File.GetLastWriteTimeUtc(file) >= TimeSpan.FromDays(30))) return null;
+            var names = File.ReadAllLines(file).Where(l => l.Length > 0).ToList();
+            return names.Count > 0 ? names : null;
+        }
+
+        /// <summary>The names of a console's boxes in libretro's server; null when it does not answer or has none.</summary>
+        private static async Task<List<string>> LibretroServerAsync(string dir, string sys, CancellationToken ct)
+        {
             string html;
-            using (var http = LaunchBoxDb.NewClient(TimeSpan.FromSeconds(60)))
+            try
             {
-                html = await http.GetStringAsync(LibretroRoot + Uri.EscapeDataString(sys) + "/Named_Boxarts/").ConfigureAwait(false);
+                using (var http = LaunchBoxDb.NewClient(TimeSpan.FromSeconds(15)))
+                using (var res = await http.GetAsync(LibretroRoot + Uri.EscapeDataString(sys) + "/Named_Boxarts/", ct).ConfigureAwait(false))
+                {
+                    if (!res.IsSuccessStatusCode) return null;
+                    html = await res.Content.ReadAsStringAsync().ConfigureAwait(false);
+                }
+            }
+            catch when (!ct.IsCancellationRequested)
+            {
+                return null;
             }
 
-            ct.ThrowIfCancellationRequested();
             var names = Href.Matches(html).Cast<Match>().Select(m => Uri.UnescapeDataString(m.Groups[1].Value))
                 .Where(h => !h.Contains("/")).Select(h => h.Substring(0, h.Length - 4)).Distinct().ToList();
-            if (names.Count > 0) File.WriteAllLines(file, names);
+            if (names.Count == 0) return null;
+            File.WriteAllLines(LibretroFile(dir, sys, ""), names);
             return names;
+        }
+
+        /// <summary>The same list from the console's project on GitHub, read in one go; a link's name starts with "/".</summary>
+        private static async Task<List<string>> LibretroGitAsync(string dir, string sys, CancellationToken ct)
+        {
+            var file = LibretroFile(dir, sys, "-github");
+            var names = KeptList(file, false);
+            if (names != null) return names;
+            try
+            {
+                using (var http = LaunchBoxDb.NewClient(TimeSpan.FromSeconds(30)))
+                using (var res = await http.GetAsync(LibretroGitApi + Uri.EscapeDataString(LibretroRepo(sys)) + "/git/trees/HEAD:Named_Boxarts", ct).ConfigureAwait(false))
+                {
+                    res.EnsureSuccessStatusCode();
+                    names = List(At(Parse(await res.Content.ReadAsStringAsync().ConfigureAwait(false)), "tree"))
+                        .Select(f => new { path = Str(At(f, "path")) ?? "", link = Str(At(f, "mode")) == "120000" })
+                        .Where(f => f.path.Length > 4 && f.path.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+                        .Select(f => (f.link ? "/" : "") + f.path.Substring(0, f.path.Length - 4)).ToList();
+                }
+
+                if (names.Count == 0) throw new IOException("empty list");
+                File.WriteAllLines(file, names);
+                return names;
+            }
+            catch (Exception e) when (!ct.IsCancellationRequested)
+            {
+                /* neither place answers: an old list is better than none (the page knows "down" and says it in words) */
+                return KeptList(file, true) ?? throw new IOException("down: " + e.Message);
+            }
         }
     }
 }
