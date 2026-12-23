@@ -228,7 +228,7 @@ function frame(now) {
   updateParticles(dt); updateMotes(dt, now); updateContacts();
   drawTV(now); updateTvLight(now); drawBoard(); updateBackTrailer(now);
   if (mode === 'playing') { const m = Math.max(0, Math.floor((now - playStart) / 1000)); $('#playTime').textContent = PLAYNITE ? `${String(Math.floor(m / 3600)).padStart(2, '0')}:${String(Math.floor(m / 60) % 60).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` : `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; }
-  renderer.render(scene, camera); gfxTick(now); showTick(now);
+  drawStudio(); gfxTick(now); showTick(now);
   if (!tipEl.hidden) placeTip();
 }
 

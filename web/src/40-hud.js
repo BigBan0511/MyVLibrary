@@ -635,6 +635,8 @@ function checkFilter() {
 function syncHudHeight() { document.documentElement.style.setProperty('--hud-h', $('.hud-top').offsetHeight + 'px'); }
 /* the bar grows a row when the shelves drop under the buttons: what hangs below it follows */
 if (window.ResizeObserver) new ResizeObserver(() => syncHudHeight()).observe($('.hud-top'));
+/* and so does what stands over the buttons at the bottom, which take two rows in a narrow window */
+if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--prompts-h', $('#prompts').offsetHeight + 'px')).observe($('#prompts'), { box: 'border-box' });
 
 /* =====================================================================
    ACTIONS

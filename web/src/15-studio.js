@@ -27,9 +27,13 @@ function makeBackdropCanvas() {
   for (let i = 0; i < 9000; i++) { x.fillStyle = `rgba(${r() > .5 ? '255,255,255' : '0,0,0'},${r() * .05})`; x.fillRect(r() * S, r() * S, 1.5, 1.5); }
   return c;
 }
-/* drawn first of the see-through things and written to depth, so the room's dust and labels stay behind it */
-const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex(makeBackdropCanvas()), transparent: true, opacity: 0, depthWrite: true, fog: false }));
-backdrop.renderOrder = -1; backdrop.visible = false; camera.add(backdrop);
+/* What is in your hands is drawn after the room, with the paper in between (drawStudio). So the paper covers the whole
+   room however close the view is to the shelf: nothing of it can stand in front.
+   HELD: what is held in front of you. GOING: the paper, and a case on its way to or from its place */
+const HELD = 1, GOING = 2;
+/* laid over the whole picture, before anything else of its turn: it blends although it is drawn with the solid things */
+const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex(makeBackdropCanvas()), opacity: 0, blending: THREE.CustomBlending, depthTest: false, depthWrite: false, fog: false }));
+backdrop.renderOrder = -10; backdrop.visible = false; backdrop.layers.set(GOING); camera.add(backdrop);
 
 /* lights that travel with the camera: a key softbox high on the left, a cool rim on the right, a soft fill */
 const stTarget = new THREE.Object3D(); stTarget.position.set(0, 0, -80);
@@ -47,7 +51,7 @@ function makeStarCanvas() {
   return c;
 }
 const starTex = tex(makeStarCanvas());
-const GLINTS = Array.from({ length: 8 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: starTex, color: '#ffffff', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false })); s.visible = false; s.renderOrder = 5; scene.add(s); return s; });
+const GLINTS = Array.from({ length: 8 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: starTex, color: '#ffffff', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false })); s.visible = false; s.renderOrder = 5; s.layers.enable(HELD); scene.add(s); return s; });
 const _gp = new V3(), _gn = new V3(), _gv = new V3(), _gr = new V3(), _gl = new V3(), _gq = new Q4();
 function glintPoints(c) {
   /* four outer corners of the lid and four of the back, each with the direction its edge faces */
@@ -78,7 +82,7 @@ function updateGlints(now) {
 function updateStudio(dt, now) {
   const c = active, want = prefs.hold !== 'room' && c && !c.disposed && c.mode === 'inspect' && ['busy', 'inspect', 'open', 'manual'].includes(mode);
   /* timed from the moment it changes, so it takes the same time however fast the frames come */
-  if (!!want !== studio.want) { studio.want = !!want; studio.from = studio.a; studio.t0 = now; }
+  if (!!want !== studio.want) { studio.want = !!want; studio.from = studio.a; studio.t0 = now; if (want) lightHands(); }
   const dur = (studio.want ? .9 : .5) * 1000 * SPEED, k = easeIO(clamp((now - studio.t0) / dur, 0, 1));
   studio.a = lerp(studio.from, studio.want ? 1 : 0, k); if (studio.a < .002) studio.a = 0;
   const a = studio.a;
@@ -97,4 +101,44 @@ function updateStudio(dt, now) {
   const sw = studio.sway, amp = RM ? 0 : a, t = now * .001;
   sw.yaw = (.05 * Math.sin(t * .9) + .018 * Math.sin(t * 2.1)) * amp; sw.pitch = .022 * Math.sin(t * .7) * amp; sw.roll = .012 * Math.sin(t * .5) * amp; sw.y = .35 * Math.sin(t * 1.1) * amp;
   updateGlints(now);
+}
+
+/* every light (a decoration may bring its own) shines on what is drawn apart too */
+function lightHands() { scene.traverse(o => { if (o.isLight) { o.layers.enable(HELD); o.layers.enable(GOING); } }); }
+const inLayer = [];
+function toLayer(root, l) { root.traverse(o => { o.layers.enable(l); inLayer.push(o); }); }
+function clearLayers() { for (const o of inLayer) { o.layers.disable(HELD); o.layers.disable(GOING); } inLayer.length = 0; }
+/* the cases off the shelf, each to its turn; one resting beside the machine belongs to the room */
+function sortHands() {
+  clearLayers(); let held = false, going = false;
+  const put = c => {
+    if (!c || c.disposed || !c.root.visible || c.mode === 'rest' || !(c === active || c === heldTape || c.leaving)) return;
+    /* a tape on its way back into its box goes with the box */
+    const h = c.mode === 'inspect' || (c === heldTape && !!active && active.mode === 'inspect');
+    if (h) held = true; else going = true;
+    toLayer(c.root, h ? HELD : GOING);
+    /* its disc may be flying to it, on its own */
+    if (h && c.disc && c.disc.visible) { let p = c.disc; while (p && p !== c.root) p = p.parent; if (!p) toLayer(c.disc, HELD); }
+  };
+  for (const c of cases) put(c);
+  for (const c of looseCases) put(c);
+  if (active && !cases.includes(active) && !looseCases.has(active)) put(active);
+  if (heldTape && heldTape !== active) put(heldTape);
+  return { held, going };
+}
+/* draws the picture: the room and, while the studio is in, the paper over it and what is in your hands on top */
+function drawStudio() {
+  if (!(studio.a > 0)) { if (inLayer.length) clearLayers(); renderer.render(scene, camera); return; }
+  const { held, going } = sortHands();
+  renderer.render(scene, camera);
+  /* the rest goes over that picture, with the shadows already worked out for it */
+  const bg = scene.background, mask = camera.layers.mask;
+  scene.background = null; scene.autoUpdate = false; renderer.autoClear = false; renderer.shadowMap.autoUpdate = false;
+  try {
+    camera.layers.set(GOING);
+    /* (a case on its way still goes behind its neighbours as it slides in; one in your hands is in front of everything) */
+    if (held && !going) { camera.layers.enable(HELD); renderer.clearDepth(); }
+    renderer.render(scene, camera);
+    if (held && going) { camera.layers.set(HELD); renderer.clearDepth(); renderer.render(scene, camera); }
+  } finally { camera.layers.mask = mask; scene.background = bg; scene.autoUpdate = true; renderer.autoClear = true; renderer.shadowMap.autoUpdate = true; }
 }

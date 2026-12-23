@@ -196,9 +196,13 @@ const PN = 260, pPos = new Float32Array(PN * 3).fill(-9999), pVel = new Float32A
 const pGeo = new THREE.BufferGeometry(); pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
 const pMat = new THREE.PointsMaterial({ color: '#efe3cc', size: .5, transparent: true, opacity: .9, depthWrite: false });
 const dustPts = new THREE.Points(pGeo, pMat); dustPts.frustumCulled = false; scene.add(dustPts);
+/* the dust rubbed off a case in your hands, again on its own: it is drawn in front of the studio's paper with the case
+   (15-studio.js), while the puff a game lets out as it leaves the shelf stays behind it */
+const pHand = new Uint8Array(PN), hPos = new Float32Array(PN * 3).fill(-9999), hGeo = new THREE.BufferGeometry(); hGeo.setAttribute('position', new THREE.BufferAttribute(hPos, 3));
+const handPts = new THREE.Points(hGeo, pMat); handPts.frustumCulled = false; handPts.layers.set(HELD); scene.add(handPts);
 let pCursor = 0;
-function emit(p, n, spread = 1, up = 1) { for (let k = 0; k < n; k++) { const i = pCursor = (pCursor + 1) % PN; pPos[i * 3] = p.x + (Math.random() - .5) * spread; pPos[i * 3 + 1] = p.y + (Math.random() - .5) * spread * 2; pPos[i * 3 + 2] = p.z + Math.random() * .6; pVel[i * 3] = (Math.random() - .5) * 4; pVel[i * 3 + 1] = (Math.random() * 1.8 + .3) * up; pVel[i * 3 + 2] = Math.random() * 4 + 1; pLife[i] = 1 + Math.random() * 1.2; } }
-function updateParticles(dt) { let any = false; for (let i = 0; i < PN; i++) { if (pLife[i] <= 0) continue; any = true; pLife[i] -= dt; for (let k = 0; k < 3; k++) { pPos[i * 3 + k] += pVel[i * 3 + k] * dt; pVel[i * 3 + k] *= .965; } pVel[i * 3 + 1] -= .5 * dt; if (pLife[i] <= 0) pPos[i * 3 + 1] = -9999; } if (any) pGeo.attributes.position.needsUpdate = true; }
+function emit(p, n, spread = 1, up = 1) { for (let k = 0; k < n; k++) { const i = pCursor = (pCursor + 1) % PN; pHand[i] = active && active.mode === 'inspect' ? 1 : 0; pPos[i * 3] = p.x + (Math.random() - .5) * spread; pPos[i * 3 + 1] = p.y + (Math.random() - .5) * spread * 2; pPos[i * 3 + 2] = p.z + Math.random() * .6; pVel[i * 3] = (Math.random() - .5) * 4; pVel[i * 3 + 1] = (Math.random() * 1.8 + .3) * up; pVel[i * 3 + 2] = Math.random() * 4 + 1; pLife[i] = 1 + Math.random() * 1.2; } }
+function updateParticles(dt) { let any = false; for (let i = 0; i < PN; i++) { if (pLife[i] <= 0) continue; any = true; pLife[i] -= dt; for (let k = 0; k < 3; k++) { pPos[i * 3 + k] += pVel[i * 3 + k] * dt; pVel[i * 3 + k] *= .965; } pVel[i * 3 + 1] -= .5 * dt; if (pLife[i] <= 0) pPos[i * 3 + 1] = -9999; } if (any) { for (let i = 0; i < PN * 3; i++) hPos[i] = pHand[(i / 3) | 0] ? pPos[i] : -9999; pGeo.attributes.position.needsUpdate = hGeo.attributes.position.needsUpdate = true; } }
 /* motes drift through the cone of the ceiling light */
 const MN = 220, mPos = new Float32Array(MN * 3), mSeed = new Float32Array(MN);
 for (let i = 0; i < MN; i++) { mPos[i * 3] = (Math.random() - .5) * 220; mPos[i * 3 + 1] = 70 + Math.random() * 110; mPos[i * 3 + 2] = Math.random() * 80 - 10; mSeed[i] = Math.random() * 100; }
