@@ -79,6 +79,11 @@ function closeX(v) { return clamp(cam.panX == null ? (v.lo + v.hi) / 2 : cam.pan
 function viewPose(name, outPos, outLook) { framePose(name, outPos, outLook); }
 function framePose(name, outPos, outLook) {
   const narrow = camera.aspect < .95; let box, dir;
+  if (name === 'roulette' && rlKind() === 'shell') {
+    /* the talking shell: from the front and a little above, its table just in sight */
+    outLook.set(RL.x + SHL.x, RL.top + 37.5, RL.z); dir = new V3(0, .2, 1).normalize();
+    outPos.copy(outLook).addScaledVector(dir, narrow ? fitDist(84, 150) : fitDist(182, 103)); return;
+  }
   if (name === 'roulette') {
     /* the casino corner: the wheel from above, the way you lean over a table */
     outLook.set(RL.x, RL.top + 6, RL.z + 4); dir = new V3(0, 1.2, 1).normalize();

@@ -603,6 +603,12 @@ namespace MyVLibrary
                     case "lb":
                         LaunchBoxAction(host, m);
                         break;
+                    case "voices":
+                        SendVoices(host);
+                        break;
+                    case "speak":
+                        Speak(host, m);
+                        break;
                     case "banners":
                         BannersAction(host, m);
                         break;

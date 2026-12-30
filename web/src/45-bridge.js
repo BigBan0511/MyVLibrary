@@ -330,6 +330,8 @@ const LIB = {
       case 'music': this.setMusic(m.music); break;
       case 'games': this.upsert(m.games); break;
       case 'banners': setBanners(m); break;
+      case 'voices': setVoices(m); break;
+      case 'spoken': voiceAnswer(m); break;
       case 'removed': this.remove(m.ids); break;
       case 'lists': this.setLists(m); if (active) renderInfo(true); break;
       case 'detail': {
@@ -499,6 +501,13 @@ const MOCKHOST = {
       setTimeout(() => this.post({ type: 'lb', act: 'auto', id: m.id, result: 'ok', match: g.t, saved }), 200);
     }
   },
+  /* a hum as long as the sentence, standing for the voice Windows would give */
+  hum(text) {
+    const sr = 16000, n = Math.round(sr * clamp(text.length * .07, .5, 4)), b = new Uint8Array(44 + n * 2), d = new DataView(b.buffer), str = (o, s) => { for (let i = 0; i < s.length; i++) b[o + i] = s.charCodeAt(i); };
+    str(0, 'RIFF'); d.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, sr, true); d.setUint32(28, sr * 2, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true); str(36, 'data'); d.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) { const t = i / sr; d.setInt16(44 + i * 2, 9000 * Math.sin(2 * Math.PI * 170 * t) * Math.pow(Math.abs(Math.sin(t * 11)), .7), true); }
+    let s = ''; for (const v of b) s += String.fromCharCode(v); return btoa(s);
+  },
   iso(days) { return days === null || days === undefined ? null : new Date(Date.now() - days * 864e5).toISOString(); },
   /* a PDF chosen in the card stands for the one Playnite would copy into the game's folder */
   pickManual(id, file) { const r = this.lib.find(q => q.id === id); if (!r) return; r.manual = { v: URL.createObjectURL(file), own: true }; this.post({ type: 'games', games: [r] }); },
@@ -531,6 +540,8 @@ const MOCKHOST = {
     if (m.type === 'ndScrobble') console.log('[mock] scrobble', m.id);
     if (m.type === 'setFit') { const r = this.lib.find(q => q.id === m.id); if (!r) return; r.scanFit = Object.assign({}, r.scanFit); if (m.data) r.scanFit[m.kind] = JSON.parse(m.data); else delete r.scanFit[m.kind]; this.post({ type: 'games', games: [r] }); return; }
     if (m.type === 'lb') { this.lb(m); return; }
+    if (m.type === 'voices') { const list = new URLSearchParams(location.search).get('voices'); if (list === 'none') this.post({ type: 'voices', list: [] }); else if (list !== 'mute') this.post({ type: 'voices', list: [{ name: 'Microsoft Helena Desktop', lang: 'es-ES', def: true }, { name: 'Microsoft Zira Desktop', lang: 'en-US' }].concat(list === 'loq' ? [{ name: 'Loquendo Prueba', lang: 'es-ES', loq: true }] : []) }); return; }
+    if (m.type === 'speak') { this.said = (this.said || []).concat([[m.name, m.data]]); this.post({ type: 'spoken', id: m.id, wav: this.hum(m.data) }); return; }
     if (m.type === 'banners') { const L = this.plats.filter(p => !/Dreamcast/.test(p)); this.post(m.act === 'pick' ? { type: 'banners', dir: 'D:\\Banners', have: L.length, missing: ['Sega Dreamcast'], map: Object.fromEntries(L.map(p => [p, 'mock:banner:' + p])) } : { type: 'banners', dir: '' }); return; }
     if (m.type === 'setArt') { const r = this.lib.find(q => q.id === m.id); if (!r) return; r.scans = Object.assign({}, r.scans); if (m.data) r.scans[m.kind] = m.data; else delete r.scans[m.kind]; if (r.scanFit && r.scanFit[m.kind]) { r.scanFit = Object.assign({}, r.scanFit); delete r.scanFit[m.kind]; } this.post({ type: 'games', games: [r] }); return; }
     if (m.type === 'game') {

@@ -70,13 +70,16 @@ Cada sistema tiene su sitio. Los juegos de PC están en una balda sobre una mesa
 
 ![Una caja abierta en el estudio](docs/caja-abierta.jpg)
 
-### La ruleta
+### La ruleta y la caracola parlante
 
 - **Para cuando no sabes a qué jugar.** El botón Ruleta de arriba (R en el teclado, Back / View en el mando) te lleva a una mesa de casino pasada la última sala. Eliges qué juegos van en la rueda: todos, un estado, una categoría o un sistema, uno de tus filtros guardados de Playnite o los que marques a mano, y si quieres solo los instalados. Cada casilla lleva la carátula de un juego.
 - **Tirar.** Cuando la bola se para, **Ir a por él** te lleva a la sala de ese juego y te lo pone en las manos.
 - **¿No te apetece ese?** **Quitar y tirar otra vez** (X) lo deja fuera de la rueda hasta que salgas de la mesa (**Volver a ponerlos** los devuelve); con los juegos marcados a mano, lo desmarca. Los que marcas van en una lista aparte, arriba, encima del resto.
 
 ![La ruleta](docs/ruleta.jpg)
+
+- **La caracola parlante.** Al lado de la ruleta hay otra mesa con un nautilo sobre un pie de latón. Se cambia con **Ruleta | Caracola** en el panel (Q / E, LB / RB). Tira del cordón, con el ratón o con Intro, y una voz de ordenador te dice a qué jugar. Elige entre los mismos juegos que la rueda, sin el límite de 37.
+- **Su voz.** Habla con las voces instaladas en Windows, sin enviar nada por internet. Si tienes alguna de Loquendo, usa esa; en el panel puedes elegir otra. La extensión no trae ninguna voz.
 
 ### Aspecto
 
@@ -159,6 +162,8 @@ La barra de abajo enseña siempre las teclas de lo que puedes hacer en ese momen
 | Ruleta: entrar | botón Ruleta | R | Back / View |
 | Ruleta: tirar / ir a por él | Tirar, clic en la rueda / Ir a por él | Espacio / Intro | Y / A |
 | Ruleta: quitar ese y tirar otra vez | Quitar y tirar otra vez | X | X |
+| Ruleta o caracola parlante | Ruleta / Caracola | Q / E | LB / RB |
+| Caracola: tirar del cordón | arrastrar el cordón hacia abajo, o un clic | Espacio / Intro | Y / A |
 | Ruleta: entre qué juegos | los botones de la izquierda | ↑ ↓ (entre qué) · ← → (cuál) | cruceta |
 | Cadena: reproducir o pausa / anterior, siguiente / volumen / expulsar | sus botones | Espacio / ← → / ↑ ↓ / X | A / cruceta |
 | Con música sonando, desde la estantería: pausa | el pequeño reproductor | P | |
@@ -232,4 +237,4 @@ La luz de cine, el fondo de estudio y la forma en que la caja se abre y se cierr
 
 ## Licencia
 
-GPL-3.0. Los manuales de verdad se leen con [pdf.js](https://github.com/mozilla/pdf.js) (Apache-2.0, su licencia va con él en `web/vendor`). Los juegos de la demo son inventados, y la consola, el PC, las teles, el monitor y la ruleta son diseños originales. Los modelos de EmuVR, incluidos los que trae EmuVR, son de sus autores: la extensión no incluye ni distribuye ninguno. Las imágenes encontradas en internet son de sus autores y solo se descargan a tu equipo cuando eliges una.
+GPL-3.0. Los manuales de verdad se leen con [pdf.js](https://github.com/mozilla/pdf.js) (Apache-2.0, su licencia va con él en `web/vendor`). Los juegos de la demo son inventados, y la consola, el PC, las teles, el monitor, la ruleta y la caracola parlante son diseños originales. Los modelos de EmuVR, incluidos los que trae EmuVR, son de sus autores: la extensión no incluye ni distribuye ninguno. Las imágenes encontradas en internet son de sus autores y solo se descargan a tu equipo cuando eliges una.

@@ -70,13 +70,16 @@ Each system has its own place. PC games sit on a shelf above a desk with a beige
 
 ![An open case in the studio](docs/en/caja-abierta.jpg)
 
-### The roulette
+### The roulette and the talking shell
 
 - **For when you can't decide.** The Roulette button at the top (R on the keyboard, Back / View on the controller) takes you to a casino table past the last room. Choose which games go on the wheel: all of them, one status, category or system, one of your saved Playnite filters or the ones you tick by hand, and if you like only the installed ones. Each pocket holds a game's cover.
 - **Spin.** When the ball settles, **Go get it** takes you to that game's room and puts it in your hands.
 - **Not that one?** **Take it off and spin again** (X) leaves it out of the wheel until you leave the table (**Put them back** returns them); with the games you tick by hand, it unticks it. The ones you tick are listed apart, at the top, above the rest.
 
 ![The roulette](docs/en/ruleta.jpg)
+
+- **The talking shell.** Beside the roulette there is another table with a nautilus on a brass stand. Switch with **Roulette | Shell** on the panel (Q / E, LB / RB). Pull its cord, with the mouse or with Enter, and a computer voice says which game to play. It picks from the same choices as the wheel, without the limit of 37.
+- **Its voice.** It speaks with the voices installed in Windows, and nothing is sent over the internet. If you have one of Loquendo's, it uses that one; you can choose another on the panel. The extension comes with no voices of its own.
 
 ### Look and feel
 
@@ -159,6 +162,8 @@ The bar at the bottom always shows the keys for what you can do at that moment.
 | Roulette: go in | Roulette button | R | Back / View |
 | Roulette: spin / go get it | Spin, click the wheel / Go get it | Space / Enter | Y / A |
 | Roulette: take that one off and spin again | Take it off and spin again | X | X |
+| Roulette or talking shell | Roulette / Shell | Q / E | LB / RB |
+| Talking shell: pull the cord | drag the cord down, or click it | Space / Enter | Y / A |
 | Roulette: which games | the buttons on the left | ↑ ↓ (which) · ← → (which one) | d-pad |
 | Hi-fi: play or pause / previous, next / volume / eject | its buttons | Space / ← → / ↑ ↓ / X | A / d-pad |
 | Music playing, from the shelf: pause | the small player | P | |
@@ -232,4 +237,4 @@ The cinema light, the studio backdrop and the way the case opens and closes are 
 
 ## License
 
-GPL-3.0. Real manuals are read with [pdf.js](https://github.com/mozilla/pdf.js) (Apache-2.0, its licence goes with it in `web/vendor`). The demo games are made up, and the console, the PC, the TVs, the monitor and the roulette are original designs. EmuVR models, including the ones that come with EmuVR, belong to their authors: none are included in or distributed with the extension. Pictures found on the internet belong to their authors and are only downloaded to your computer when you choose them.
+GPL-3.0. Real manuals are read with [pdf.js](https://github.com/mozilla/pdf.js) (Apache-2.0, its licence goes with it in `web/vendor`). The demo games are made up, and the console, the PC, the TVs, the monitor, the roulette and the talking shell are original designs. EmuVR models, including the ones that come with EmuVR, belong to their authors: none are included in or distributed with the extension. Pictures found on the internet belong to their authors and are only downloaded to your computer when you choose them.
