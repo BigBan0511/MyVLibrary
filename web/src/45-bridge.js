@@ -235,7 +235,7 @@ const LIB = {
       dev: (r.devs || []).slice(0, 2).join(', '), pub: (r.pubs || []).slice(0, 2).join(', '), year, release: r.release || '', plat, platName: plats.join(', '), platFull: plats[0] || 'PC',
       hours: (r.playtime || 0) / 3600, sessions: r.playCount || 0, last: days(r.lastActivity), added: days(r.added), installed: !!r.installed, favorite: !!r.favorite, presets: r.presets || [],
       rating: r.score ? clamp(Math.round(r.score / 20), 0, 5) : 0, critic: r.critic || null, community: r.community || null, features: r.features || [], series: (r.series || []).join(', '),
-      ageRating: (r.age || []).join(', '), age: (() => { const m = (r.age || []).join(' ').match(/\b(3|7|12|16|18)\b/); return m ? +m[1] : null; })(), src: r.src || '', sum: r.sum || '', hasCover: !!r.hasCover, hasBg: !!r.hasBg, hasLogo: !!r.hasLogo
+      ageRating: (r.age || []).join(', '), age: (() => { const m = (r.age || []).join(' ').match(/\b(3|7|12|16|18)\b/); return m ? +m[1] : null; })(), src: r.src || '', lib: r.lib || '', sum: r.sum || '', hasCover: !!r.hasCover, hasBg: !!r.hasBg, hasLogo: !!r.hasLogo
     });
     if ('notes' in r) g.notes = r.notes || '';
     /* real pictures for the back, spine and disc: when they change, what was loaded goes */
@@ -549,7 +549,12 @@ const MOCKHOST = {
       const how = new URLSearchParams(location.search).get('applio'), ms = this.apT ? 700 : how === 'slow' ? 26000 : 2500; this.apT = Math.max(this.apT || 0, Date.now()) + ms;
       setTimeout(() => this.post(how === 'bad' ? { type: 'spoken', id: m.id, wav: null, failed: true } : out), this.apT - Date.now()); return;
     }
-    if (m.type === 'banners') { const L = this.plats.filter(p => !/Dreamcast/.test(p)); this.post(m.act === 'pick' ? { type: 'banners', dir: 'D:\\Banners', have: L.length, missing: ['Sega Dreamcast'], map: Object.fromEntries(L.map(p => [p, 'mock:banner:' + p])) } : { type: 'banners', dir: '' }); return; }
+    if (m.type === 'banners') {
+      const L = this.plats.filter(p => !/Dreamcast/.test(p)), pick = m.act === 'pick', B = this.ban = this.ban || { dir: '', store: { dir: '' } };
+      if (m.kind === 'store') B.store = pick ? { dir: 'D:\\Banners\\Tiendas', map: { 'Steam|': 'mock:banner:Steam', 'GOG|': 'mock:banner:GOG' } } : { dir: '' };
+      else Object.assign(B, pick ? { dir: 'D:\\Banners', have: L.length, missing: ['Sega Dreamcast'], map: Object.fromEntries(L.map(p => [p, 'mock:banner:' + p])) } : { dir: '', map: {} });
+      this.post({ type: 'banners', ...B }); return;
+    }
     if (m.type === 'setArt') { const r = this.lib.find(q => q.id === m.id); if (!r) return; r.scans = Object.assign({}, r.scans); if (m.data) r.scans[m.kind] = m.data; else delete r.scans[m.kind]; if (r.scanFit && r.scanFit[m.kind]) { r.scanFit = Object.assign({}, r.scanFit); delete r.scanFit[m.kind]; } this.post({ type: 'games', games: [r] }); return; }
     if (m.type === 'game') {
       const r = this.lib.find(q => q.id === m.id); if (!r) return;

@@ -11,6 +11,8 @@ namespace MyVLibrary
     /// which file is for which platform. Files may be called like the platform ("Sony PlayStation 2.png"), like
     /// Playnite's id for it ("sony_playstation2.png") or by a common short name ("PS2.png"), in the folder itself
     /// or in the ones inside it. Nothing is copied or changed.
+    /// The same for the shops PC games come from (FindStores): by the game's source ("Steam.png") or by the id of the
+    /// library that brought it, as some themes do.
     /// </summary>
     public static class BannerFolder
     {
@@ -20,6 +22,45 @@ namespace MyVLibrary
             public string Name;
             public string SpecId;
         }
+
+        /// <summary>Where a game comes from: its source in Playnite, and the library that brought it.</summary>
+        public class StoreAsk
+        {
+            public string Key;
+            public string Source;
+            public Guid Library;
+            public string LibraryName;
+        }
+
+        /// <summary>A shop under its several names, and the libraries that bring its games.</summary>
+        private class Shop
+        {
+            public readonly HashSet<Guid> Ids;
+            public readonly HashSet<string> Names;
+
+            public Shop(string ids, params string[] names)
+            {
+                Ids = new HashSet<Guid>(ids.Split(' ').Select(Guid.Parse));
+                Names = new HashSet<string>(names.Select(LaunchBoxDb.PlatformKey));
+            }
+        }
+
+        private static readonly Shop[] Shops =
+        {
+            new Shop("cb91dfc9-b977-43bf-8e70-55f46e410fab", "Steam"),
+            new Shop("00000002-dbd1-46c6-b5d0-b1ba559d10e4", "Epic", "Epic Games", "Epic Games Store", "Epic Game Store", "Epic Store", "EGS"),
+            new Shop("aebe8b7c-6dc3-4a66-af31-e7375c6b5e9e", "GOG", "GOG.com", "GOG Galaxy"),
+            new Shop("85dd7072-2f20-4e76-a007-41035e390724", "EA app", "EA", "EA Desktop", "EA Play", "Electronic Arts", "Origin"),
+            new Shop("c2f038e5-8b92-4877-91f1-da9094155fc5", "Ubisoft Connect", "Ubisoft", "Uplay"),
+            new Shop("e3c26a3d-d695-4cb7-a769-5ff7612c7edd", "Battle.net", "Blizzard", "Blizzard Battle.net"),
+            new Shop("7e4fbb5e-2ae3-48d4-8ba0-6b30e7a4e287", "Xbox", "Xbox app"),
+            new Shop("402674cd-4af6-4886-b6ec-0e695bfa0688", "Amazon", "Amazon Games", "Prime Gaming", "Amazon Prime Gaming"),
+            new Shop("00000001-ebb2-4eec-abcb-7c89937a42bb", "itch.io", "itch"),
+            new Shop("96e8c4bc-ec5c-4c8b-87e7-18ee5a690626", "Humble", "Humble Bundle", "Humble App", "Humble Store"),
+            new Shop("88409022-088a-4de8-805a-fdbac291f00a", "Rockstar Games", "Rockstar", "Rockstar Games Launcher"),
+            new Shop("317a5e2e-eac1-48bc-adb3-fb9e321afd3f 91d13c6f-63d3-42ed-a100-6f811a8387ea", "Riot Games", "Riot", "Riot Client"),
+            new Shop("0e2e793e-e0dd-4447-835c-c44a1fd506ec", "Bethesda", "Bethesda.net", "Bethesda Launcher")
+        };
 
         private class Entry
         {
@@ -72,6 +113,61 @@ namespace MyVLibrary
 
             return found;
         }
+
+        private class StoreFile
+        {
+            public string Path;
+            public string Name;
+            public string Key;
+            public Guid Id;
+            public Shop Shop;
+        }
+
+        /// <summary>The picture of each place games come from, for those that have one.</summary>
+        public static Dictionary<string, string> FindStores(string root, IEnumerable<StoreAsk> stores)
+        {
+            var found = new Dictionary<string, string>();
+            var files = Files(root).Select(f =>
+            {
+                var name = Path.GetFileNameWithoutExtension(f).Trim();
+                Guid.TryParse(name, out var id);
+                var key = id == Guid.Empty ? LaunchBoxDb.PlatformKey(name) : "";
+                return new StoreFile { Path = f, Name = name, Key = key, Id = id, Shop = ShopOf(key, id) };
+            }).ToList();
+            if (files.Count == 0) return found;
+
+            foreach (var s in stores)
+            {
+                var source = (s.Source ?? "").Trim();
+                var key = LaunchBoxDb.PlatformKey(source);
+                var shop = ShopOf(key, Guid.Empty);
+                var libraryKey = LaunchBoxDb.PlatformKey(s.LibraryName);
+                var libraryShop = ShopOf(libraryKey, s.Library);
+                /* the source is what the player reads in Playnite, and it counts first; then, the library that brought the game */
+                var tests = new List<Func<StoreFile, bool>>
+                {
+                    f => source.Length > 0 && string.Equals(f.Name, source, StringComparison.OrdinalIgnoreCase),
+                    f => key.Length > 0 && f.Key == key,
+                    f => shop != null && f.Shop == shop,
+                    f => s.Library != Guid.Empty && f.Id == s.Library,
+                    f => libraryKey.Length > 0 && f.Key == libraryKey,
+                    f => libraryShop != null && f.Shop == libraryShop
+                };
+                /* "Xbox" is a shop and also a console: a picture with the library's id is the shop's for certain */
+                if (shop != null && LaunchBoxDb.SpecOf(source) != null) tests.Insert(0, f => shop.Ids.Contains(f.Id));
+                foreach (var test in tests)
+                {
+                    var hits = files.Where(test).Select(f => f.Path).ToList();
+                    if (hits.Count == 0) continue;
+                    found[s.Key] = hits.Count == 1 ? hits[0] : hits.OrderByDescending(Shape).First();
+                    break;
+                }
+            }
+
+            return found;
+        }
+
+        private static Shop ShopOf(string key, Guid id) => Shops.FirstOrDefault(s => id != Guid.Empty && s.Ids.Contains(id)) ?? Shops.FirstOrDefault(s => key.Length > 0 && s.Names.Contains(key));
 
         private static string Bare(string key)
         {

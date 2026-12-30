@@ -169,7 +169,7 @@ namespace MyVLibrary
             api.MainView.UIDispatcher.BeginInvoke(new Action(() =>
             {
                 Broadcast(Lists("lists"));
-                if (ReferenceEquals(sender, Db.Platforms) && !string.IsNullOrEmpty(plugin.Settings.BannerFolder)) RefreshBanners();
+                if (ReferenceEquals(sender, Db.Platforms) && AnyBanners) RefreshBanners();
             }));
         }
 
@@ -205,6 +205,7 @@ namespace MyVLibrary
             }
 
             if (games.Count > 0) Broadcast(new Dictionary<string, object> { ["type"] = "games", ["games"] = games });
+            StoresOf(upd.Except(rem).Select(id => Db.Games.Get(id)).Where(g => g != null));
             if (rem.Count > 0) Broadcast(new Dictionary<string, object> { ["type"] = "removed", ["ids"] = rem.Select(i => i.ToString()).ToList() });
         }
 
@@ -473,6 +474,7 @@ namespace MyVLibrary
                 ["series"] = Names(g.Series, x => x.Name),
                 ["age"] = Names(g.AgeRatings, x => x.Name),
                 ["src"] = g.Source?.Name,
+                ["lib"] = LibraryId(g),
                 ["year"] = g.ReleaseYear,
                 ["release"] = Release(g.ReleaseDate),
                 ["playtime"] = g.Playtime,
@@ -521,7 +523,7 @@ namespace MyVLibrary
             message["maximized"] = host.IsMaximized;
             message["front"] = host.IsOnScreen;
             /* the platform banners arrive on their own once the folder has been read */
-            if (!string.IsNullOrEmpty(plugin.Settings.BannerFolder)) RefreshBanners();
+            if (AnyBanners) RefreshBanners();
             message["games"] = Db.Games.Where(g => showHidden || !g.Hidden).Select(Record).ToList();
             /* films and series: the kept list now, Jellyfin's fresh one when it answers */
             var video = CachedVideo();

@@ -126,7 +126,7 @@ function fitTab(kind) {
     + b('rot', T('Girar 90°')) + b('reset', T('Restablecer'))
     + (full ? '' : `<label class="fit-lock"><input type="checkbox" id="fitLock"> ${T('Mantener la proporción')}</label>`)
     + (kind === 'manual' && !manualScan(FIT.g) ? `<label class="fit-lock"><input type="checkbox" id="fitBand"> ${T('Con la franja «Manual de instrucciones»')}</label>` : '')
-    + (kind === 'front' && bannerPic(FIT.g) ? `<label class="fit-lock"><input type="checkbox" id="fitBand"> ${T('Con el banner de la plataforma')}</label>` : '');
+    + (kind === 'front' && bannerPic(FIT.g) ? `<label class="fit-lock"><input type="checkbox" id="fitBand"> ${T(storeBanner(FIT.g) ? 'Con el banner de la tienda' : 'Con el banner de la plataforma')}</label>` : '');
   const cut = kind !== 'full' && fitImg(FIT.g, kind) && fitImg(FIT.g, kind).wrapCut;
   $('#fitHelp').textContent = full
     ? T('Arrastra los bordes de fuera hasta lo impreso y las dos líneas hasta los cantos del lomo. Cada parte se estira a su cara: contraportada, lomo y portada.')

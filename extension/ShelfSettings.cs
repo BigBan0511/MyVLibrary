@@ -42,6 +42,9 @@ namespace MyVLibrary
         /// <summary>The player's folder of platform banners, for the strip across the top of the front; empty: no strip.</summary>
         public string BannerFolder { get; set; } = "";
 
+        /// <summary>The same for the shops PC games come from, which go instead of the platform's; empty: they are not used.</summary>
+        public string StoreBannerFolder { get; set; } = "";
+
         /// <summary>Where Applio is, for the talking shell, when the player had to say it; empty: it is looked for.</summary>
         public string ApplioFolder { get; set; } = "";
 

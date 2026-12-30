@@ -211,8 +211,13 @@ function layArt(x, img, g, kind, W, H) {
 /* ---------- the platform's banner: a strip across the top of the front, as on the boxes in the shops, from the
    player's own folder of pictures (47-banners.js); without one, nothing changes ---------- */
 const BANNERS = new Map();   // the platform's name → its picture
-/* the banner of a game's platform. A scan of the real front has its own, and films and records have none */
-function bannerPic(g) { return g.real && !g.video && !g.music && !(g.scans && (g.scans.front || g.scans.full)) ? BANNERS.get(g.platFull) || null : null; }
+const STORES = new Map();    // where a PC game comes from (storeKey) → the shop's picture
+function storeKey(g) { return (g.src || '') + '|' + (g.lib || ''); }
+/* PC games may go with the banner of their shop, which counts before the platform's */
+function storeBanner(g) { return sysOf(g) === 'PC' && STORES.get(storeKey(g)) || null; }
+function bannerOf(g) { return g.real && !g.video && !g.music ? storeBanner(g) || BANNERS.get(g.platFull) || null : null; }
+/* the banner of a game's front. A scan of the real one has its own, and films and records have none */
+function bannerPic(g) { return g.scans && (g.scans.front || g.scans.full) ? null : bannerOf(g); }
 /* the same, unless the player took it off this game (in the framing window) */
 function frontBanner(g) {
   const im = bannerPic(g); if (!im) return null;
@@ -250,7 +255,7 @@ function drawBanner(x, g, im, W, H) {
 }
 /* the same banner on what goes in the console: across the top of a cartridge's label and the foot of a disc. A real
    label or disc, scanned, comes with its own */
-function mediaBanner(g) { return g.real && !g.video && !g.music && prefs.banMedia !== 'off' ? BANNERS.get(g.platFull) || null : null; }
+function mediaBanner(g) { return prefs.banMedia !== 'off' ? bannerOf(g) : null; }
 /* the part of a banner with something on it, from 0 to 1: a logo in the middle of a plain strip is made as big as it fits */
 function bannerInk(im) {
   if (im._ink) return im._ink; let r = [0, 0, 1, 1];
