@@ -304,7 +304,7 @@ DICT.en = {
   'SteamGridDB no acepta esa clave. Comprueba que esté entera, o crea otra.': 'SteamGridDB does not accept that key. Check it is all there, or make another.',
   'SteamGridDB pide una clave, gratis y tuya: entra en steamgriddb.com, ve a Preferencias → API, créala y pégala aquí.': 'SteamGridDB asks for a key, free and your own: go to steamgriddb.com, then Preferences → API, make one and paste it here.',
   'Clave de SteamGridDB': 'SteamGridDB key', 'Guardar y buscar': 'Save and search', 'Se guarda solo en este ordenador, en Ajustes → Cajas.': 'It is kept on this computer only, in Settings → Cases.', 'Pégala aquí': 'Paste it here',
-  'Banner de la plataforma': 'Platform banner',
+  'Banner de la plataforma': 'Platform banner', 'También en cartuchos y discos': 'On cartridges and discs too', 'Solo en la portada': 'On the front only',
   'Elegir carpeta': 'Choose a folder',
   'Elegir otra carpeta': 'Choose another folder',
   'Con el banner de la plataforma': 'With the platform banner',

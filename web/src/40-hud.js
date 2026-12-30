@@ -525,6 +525,7 @@ setPop.addEventListener('click', e => {
   if (k === 'shelfView') { cam.panX = null; if (cam.view === 'shelf') setView('shelf'); }
   if (k === 'face') faceChanged();
   if (k === 'spine') { for (const c of caseById.values()) if (!c.disposed && c.g.real) c.refreshSpine(); if (prefs.spine !== 'plain') LIB.pageShown(navOrder.map(c => c.g)); }
+  if (k === 'banMedia') bannerPrint();
   if (k === 'fmtCon') { GAMES.forEach(resolveFmt); if (active) renderInfo(true); relayout({ full: true }); }
   if (k === 'sort') { relayout({ full: true }); renderSort(); }
   if (k === 'mfAlb' || k === 'mfPl' || k === 'mfSong') setMusicBulk([{ mfAlb: 'album', mfPl: 'playlist', mfSong: 'song' }[k]], prefs[k]);

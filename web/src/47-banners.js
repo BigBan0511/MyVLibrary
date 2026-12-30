@@ -1,6 +1,6 @@
 /* =====================================================================
    PLATFORM BANNERS: the strip across the top of the front with the name of
-   the console, from a folder of the player's own (Settings → Cases). The
+   the console (and on cartridges and discs), from a folder of the player's own (Settings → Cases). The
    extension says which picture is for which platform (BannerFolder.cs); the
    drawing side (frontBanner, drawBanner) is in 01-print.js.
    ===================================================================== */
@@ -13,7 +13,10 @@ async function setBanners(m) {
   const pics = await Promise.all(list.map(([name, v]) => LIB.img(/^mock:/.test(v) ? v : MEDIA + 'banner/' + v)));
   if (turn !== BANNER.turn) return;
   BANNER.loading = false; BANNERS.clear(); list.forEach(([name], i) => { if (pics[i] && imgW(pics[i])) BANNERS.set(name, pics[i]); });
-  bannerNote(); if (!had && !BANNERS.size) return;
+  bannerNote(); if (had || BANNERS.size) bannerPrint();
+}
+/* prints again what carries a banner, or did until now */
+function bannerPrint() {
   for (const c of caseById.values()) {
     if (c.disposed || !c.g.real || c.g.video || c.g.music) continue;
     c.dirty = true; if (!c.coverTex) continue;
@@ -27,6 +30,7 @@ function bannerNote() {
   const say = !BANNER.dir ? T('Sin carpeta: las portadas van sin franja.') : BANNER.gone ? T('No encuentro esa carpeta, o no se puede leer.') : !BANNER.have ? T('Ninguna imagen de esa carpeta se llama como tus plataformas.')
     : T('Con banner: {0} de tus {1} plataformas.', BANNER.have, BANNER.have + M.length) + (M.length ? ' ' + T('Sin banner: {0}.', few) : '');
   el.innerHTML = (BANNER.dir ? `<b>${esc(BANNER.dir)}</b><br>` : '') + esc(say);
+  $('#banMedia').hidden = !BANNER.dir;
   $('#banPick').textContent = T(BANNER.dir ? 'Elegir otra carpeta' : 'Elegir carpeta'); $('#banClear').hidden = !BANNER.dir;
 }
 $('#banPick').addEventListener('click', () => LIB.send('banners', { act: 'pick' }));

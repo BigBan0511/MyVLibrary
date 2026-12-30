@@ -248,6 +248,48 @@ function drawBanner(x, g, im, W, H) {
   x.fillStyle = 'rgba(0,0,0,.3)'; x.fillRect(0, h, W, Math.max(1, H * .0022));
   return h;
 }
+/* the same banner on what goes in the console: across the top of a cartridge's label and the foot of a disc. A real
+   label or disc, scanned, comes with its own */
+function mediaBanner(g) { return g.real && !g.video && !g.music && prefs.banMedia !== 'off' ? BANNERS.get(g.platFull) || null : null; }
+/* the part of a banner with something on it, from 0 to 1: a logo in the middle of a plain strip is made as big as it fits */
+function bannerInk(im) {
+  if (im._ink) return im._ink; let r = [0, 0, 1, 1];
+  try {
+    const w = 256, h = 64, c = mkCanvas(w, h), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, w, h); const d = x.getImageData(0, 0, w, h).data, solid = bannerLook(im).solid;
+    const at = (i, j) => { const o = (j * w + i) * 4; return [d[o], d[o + 1], d[o + 2]]; }, L = at(2, h >> 1), R = at(w - 3, h >> 1);
+    /* (ends of two colours: its background changes along it, and it cannot be cut out) */
+    if (solid && L.some((v, i) => Math.abs(v - R[i]) > 14)) throw 0;
+    let a = w, b = -1, t = h, u = -1;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const o = (j * w + i) * 4, k = i < w / 2 ? L : R; if (solid ? Math.abs(d[o] - k[0]) + Math.abs(d[o + 1] - k[1]) + Math.abs(d[o + 2] - k[2]) > 70 : d[o + 3] > 40) { a = Math.min(a, i); b = Math.max(b, i); t = Math.min(t, j); u = Math.max(u, j); } }
+    if (b > a && u > t) r = [Math.max(0, (a - 3) / w), Math.max(0, (t - 1) / h), Math.min(1, (b + 4) / w), Math.min(1, (u + 2) / h)];
+  } catch (e) { }
+  try { im._ink = r; } catch (e) { }
+  return r;
+}
+/* the colours of its background from one end to the other, so that it goes on round it with no edge to be seen. Between the
+   colours of its two ends; what is far from them is the logo, and there it is guessed from the sides */
+function bannerTones(im) {
+  if (im._tones) return im._tones; const k = bannerLook(im); let r = [k.L, k.R];
+  if (k.solid && k.L !== k.R) try {
+    const n = 24, h = 48, c = mkCanvas(n, h), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, n, h); const d = x.getImageData(0, 0, n, h).data, rgb = q => q.match(/\d+/g).map(Number), mid = a => a.sort((p, q) => p - q)[a.length >> 1];
+    const A = rgb(k.L), D = rgb(k.R).map((v, q) => v - A[q]), len = D.reduce((q, v) => q + v * v, 0); if (len < 600) throw 0;
+    const t = Array.from({ length: n }, (_, q) => { if (!q) return 0; if (q === n - 1) return 1; const v = [0, 1, 2].map(ch => mid([3, 4, 5, 6, 7, h - 8, h - 7, h - 6, h - 5].map(y => d[(y * n + q) * 4 + ch])) - A[ch]), u = clamp(v.reduce((p, z, e) => p + z * D[e], 0) / len, 0, 1); return Math.hypot(...v.map((z, e) => z - u * D[e])) < 26 ? u : null; });
+    for (let q = 1; q < n; q++) if (t[q] === null) { let z = q; while (t[z] === null) z++; for (let e = q; e < z; e++) t[e] = lerp(t[q - 1], t[z], (e - q + 1) / (z - q + 1)); }
+    r = t.map(u => `rgb(${A.map((v, q) => Math.round(v + D[q] * u)).join()})`);
+  } catch (e) { }
+  try { im._tones = r; } catch (e) { }
+  return r;
+}
+/* a banner filling a strip: its own ends reach the edges, and what is on it goes in the middle, whole. room: how wide that can
+   be; under: how far down its colour goes */
+function drawStrip(x, im, X, Y, w, h, room = w, under = h) {
+  const k = bannerLook(im), q = bannerInk(im), iw = imgW(im), ih = imgH(im), sw = (q[2] - q[0]) * iw, sh = (q[3] - q[1]) * ih, fit = Math.min(room / iw, h / ih), side = Math.min(.499, Math.max(0, (w - iw * fit) / 2 / w));
+  x.save(); x.imageSmoothingQuality = 'high'; x.fillStyle = lg(x, X, 0, X + w, 0, bannerTones(im).map((c, i, all) => [side + (1 - 2 * side) * i / (all.length - 1), c])); x.fillRect(X, Y, w, under);
+  /* a whole picture fits as it is; a logo on a plain strip or on its own, by itself */
+  if (k.solid && q[2] - q[0] > .9) x.drawImage(im, X + (w - iw * fit) / 2, Y + (h - ih * fit) / 2, iw * fit, ih * fit);
+  else { const s = Math.min(room * .94 / sw, h * .74 / sh); x.drawImage(im, q[0] * iw, q[1] * ih, sw, sh, X + (w - sw * s) / 2, Y + (h - sh * s) / 2, sw * s, sh * s); }
+  x.restore();
+}
 /* the part of the cover that goes on the front when nobody has framed it: what fits under the strip, losing more at
    the foot than at the head, where the title usually is (as a framing: it starts above the picture, where the strip goes). On a CD case, where half of an
    upright cover is lost anyway, its middle, as without a banner */
@@ -593,7 +635,18 @@ function drawDisc(g, coverCanvas) {
   x.lineWidth = S * .07; x.strokeStyle = hexA(p[0], .85); x.beginPath(); x.arc(R, R, R - S * .035, 0, 7); x.stroke();
   x.fillStyle = '#ffffff'; x.font = `700 ${Math.round(S * .024)}px ${F.mono}`; x.textAlign = 'center'; x.textBaseline = 'middle';
   const ring = `MYVLIBRARY · ${fmtLabel(g).toUpperCase()} · ${T('DISCO 1 DE 1')} · ${(g.dev || g.t).toUpperCase()} · ${T('NO COPIAR')} · `;
-  let ang = -Math.PI / 2; for (const ch2 of (ring + ring).slice(0, 120)) { const w = x.measureText(ch2).width; ang += (w / (R - S * .035)) * .5; x.save(); x.translate(R + Math.cos(ang) * (R - S * .035), R + Math.sin(ang) * (R - S * .035)); x.rotate(ang + Math.PI / 2); x.fillText(ch2, 0, 0); x.restore(); ang += (w / (R - S * .035)) * .5 + .004; if (ang > Math.PI * 1.5 - .05) break; }
+  /* with a banner, its strip takes the foot of the disc, and the small print goes round the rest, whole words only */
+  const ban = mediaBanner(g), top = .56, low = .84;
+  if (ban) {
+    const half = Math.sqrt(1 - low * low) * R;
+    x.save(); x.beginPath(); x.rect(0, R + R * top, S, S); x.clip();
+    drawStrip(x, ban, 0, R + R * top, S, R * (low - top), half * 2, R * (1 - top)); x.fillStyle = 'rgba(0,0,0,.35)'; x.fillRect(0, R + R * top, S, 2); x.restore();
+    x.fillStyle = '#ffffff';
+    const r2 = R - S * .035, from = Math.PI - Math.asin(top) + .07, arc = Math.PI + 2 * Math.asin(top) - .14, bits = ring.split(' · ').filter(Boolean), wide = s => { let q = 0; for (const ch of s) q += x.measureText(ch).width / r2 + .004; return q; };
+    let line = bits[0]; for (let i = 1; i < 40 && wide(line + ' · ' + bits[i % bits.length]) < arc; i++) line += ' · ' + bits[i % bits.length];
+    let a = from + (arc - wide(line)) / 2; for (const ch of line) { const w = x.measureText(ch).width / r2; a += w / 2; x.save(); x.translate(R + Math.cos(a) * r2, R + Math.sin(a) * r2); x.rotate(a + Math.PI / 2); x.fillText(ch, 0, 0); x.restore(); a += w / 2 + .004; }
+  }
+  else { let ang = -Math.PI / 2; for (const ch2 of (ring + ring).slice(0, 120)) { const w = x.measureText(ch2).width; ang += (w / (R - S * .035)) * .5; x.save(); x.translate(R + Math.cos(ang) * (R - S * .035), R + Math.sin(ang) * (R - S * .035)); x.rotate(ang + Math.PI / 2); x.fillText(ch2, 0, 0); x.restore(); ang += (w / (R - S * .035)) * .5 + .004; if (ang > Math.PI * 1.5 - .05) break; } }
   let ts = S * .1; x.font = titleFont(g, ts); while (x.measureText(titleText(g)).width > S * .62 && ts > 12) { ts *= .94; x.font = titleFont(g, ts); }
   x.shadowColor = 'rgba(0,0,0,.7)'; x.shadowBlur = 10; x.fillStyle = p[4]; x.textBaseline = 'middle';
   x.fillText(titleText(g), R, R - S * .23); x.shadowBlur = 0;
@@ -631,15 +684,22 @@ function drawFloppyLabel(g, coverCanvas, i, n) {
   x.fillStyle = '#8a8478'; x.font = `500 ${Math.round(H * .04)}px ${F.mono}`; x.fillText('MYV-' + String(hash(g.id) % 100000).padStart(5, '0') + '-' + (i + 1), tx, ty + H * .46);
   return c;
 }
-/* a cartridge label: the art edge to edge, a dark band on top and the title along the foot */
+/* a cartridge label: the art edge to edge, a dark band on top (or the platform's banner, with the art under it) and the title along the foot */
 function drawCartLabel(g, coverCanvas) {
   const W = 512, H = 266, c = mkCanvas(W, H), x = c.getContext('2d');
   const lab = artPic(g, 'disc'); if (lab) { layArt(x, lab, g, 'disc', W, H); return c; }
+  const ban = mediaBanner(g);
+  if (ban) {
+    const a = imgW(ban) / Math.max(1, imgH(ban)), bh = Math.round(clamp(W / a, H * .19, H * .27));
+    x.save(); x.beginPath(); x.rect(0, bh, W, H - bh); x.clip(); labelArt(x, g, coverCanvas, 0, bh, W, H - bh, 4, .25); x.restore();
+    drawStrip(x, ban, 0, 0, W, bh); x.fillStyle = 'rgba(0,0,0,.35)'; x.fillRect(0, bh, W, 2);
+  } else {
   labelArt(x, g, coverCanvas, 0, 0, W, H, 4, .25);
   const tb = H * .17; x.fillStyle = '#141418'; x.fillRect(0, 0, W, tb);
   ['#d83a3a', '#e3a02f', '#3aa655', '#3a7bd5'].forEach((cl, i) => { x.fillStyle = cl; x.fillRect(0, tb + i * 3, W, 3); });
   x.fillStyle = '#ffffff'; x.textBaseline = 'middle'; x.textAlign = 'left'; x.font = `800 ${Math.round(tb * .6)}px ${F.saira}`; setLS(x, 2); x.fillText('MYVLIBRARY', W * .04, tb * .54);
   x.textAlign = 'right'; x.font = `700 ${Math.round(tb * .42)}px ${F.mono}`; x.fillText('16 BIT', W * .96, tb * .54); setLS(x, 0);
+  }
   x.fillStyle = lg(x, 0, H * .55, 0, H, [[0, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,.78)']]); x.fillRect(0, H * .55, W, H * .45);
   let ts = H * .2; x.font = titleFont(g, ts); while (x.measureText(titleText(g)).width > W * .9 && ts > 10) { ts *= .94; x.font = titleFont(g, ts); }
   x.textAlign = 'center'; x.shadowColor = 'rgba(0,0,0,.8)'; x.shadowBlur = 8; x.fillStyle = g.pal[4]; x.fillText(titleText(g), W / 2, H * .82); x.shadowBlur = 0;
