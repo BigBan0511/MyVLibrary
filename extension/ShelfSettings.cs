@@ -42,6 +42,9 @@ namespace MyVLibrary
         /// <summary>The player's folder of platform banners, for the strip across the top of the front; empty: no strip.</summary>
         public string BannerFolder { get; set; } = "";
 
+        /// <summary>Where Applio is, for the talking shell, when the player had to say it; empty: it is looked for.</summary>
+        public string ApplioFolder { get; set; } = "";
+
         // ---------- Jellyfin: the video room ----------
         private string jellyfinUrl = "";
         private string jellyfinUser = "";

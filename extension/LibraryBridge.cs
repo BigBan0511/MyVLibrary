@@ -40,6 +40,8 @@ namespace MyVLibrary
         /* update: the platform's id, to change a game's platform */
         public string platform { get; set; }
         public string data { get; set; }
+        /* speak: semitones up or down, for one of Applio's voices */
+        public int? tone { get; set; }
     }
 
     public class MediaFile
@@ -242,6 +244,8 @@ namespace MyVLibrary
         /// <summary>Before launching: whatever already runs from the game's folder (a tray tool, say) never counts as the game.</summary>
         public void GameStarting(Game g)
         {
+            /* the graphics card is for the game */
+            Applio.Stop();
             before.Remove(g.Id);
             if (!plugin.Settings.KeepTracking) return;
             try
@@ -608,6 +612,9 @@ namespace MyVLibrary
                         break;
                     case "speak":
                         Speak(host, m);
+                        break;
+                    case "applio":
+                        ApplioAction(host, m);
                         break;
                     case "banners":
                         BannersAction(host, m);

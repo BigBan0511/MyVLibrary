@@ -485,12 +485,13 @@ $('#rlPanel').addEventListener('click', e => {
   const a = e.target.closest('[data-rl]'); if (!a || a.disabled) return;
   if (a.dataset.rl === 'spin') rlSpin();
   if (a.dataset.rl === 'try') shTry();
+  if (a.dataset.rl === 'down' || a.dataset.rl === 'up') shTone(a.dataset.rl === 'up' ? 1 : -1);
   if (a.dataset.rl === 'none') { prefs.rlPick = []; savePrefs(); rlChanged(); }
   if (a.dataset.rl === 'restore') rlRestore();
 });
 $('#rlPanel').addEventListener('change', e => {
   if (e.target.id === 'rlVal') { rlSetVal(e.target.value); return; }
-  if (e.target.id === 'shVoice') { prefs.shVoice = e.target.value; savePrefs(); rlRenderPanel(); shTry(); return; }
+  if (e.target.id === 'shVoice') { if (e.target.value === '__applio') { rlRenderPanel(); LIB.send('applio', { act: 'pick' }); return; } prefs.shVoice = e.target.value; savePrefs(); rlRenderPanel(); shTry(); return; }
   if (e.target.id === 'rlInst') { prefs.rlInst = e.target.checked ? 'on' : 'off'; savePrefs(); rlChanged(); return; }
   const id = e.target.dataset && e.target.dataset.rlpick;
   if (id) {

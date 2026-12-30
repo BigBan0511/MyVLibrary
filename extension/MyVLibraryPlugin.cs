@@ -63,6 +63,7 @@ namespace MyVLibrary
 
         public override void OnApplicationStopped(OnApplicationStoppedEventArgs args)
         {
+            Applio.Stop();
             Bridge.Shutdown();
             Bridge.Unsubscribe();
             if (shelfWindow != null)

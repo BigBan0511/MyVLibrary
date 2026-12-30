@@ -80,6 +80,7 @@ Each system has its own place. PC games sit on a shelf above a desk with a beige
 
 - **The talking shell.** Beside the roulette there is another table with a nautilus on a brass stand. Switch with **Roulette | Shell** on the panel (Q / E, LB / RB). Pull its cord, with the mouse or with Enter, and a computer voice says which game to play. It picks from the same choices as the wheel, without the limit of 37.
 - **Its voice.** It speaks with the voices installed in Windows, and nothing is sent over the internet. If you have one of Loquendo's, it uses that one, exactly as it sounds; you can choose another on the panel. The extension comes with no voices of its own.
+- **The voices in your Applio (optional).** If you have [Applio](https://github.com/IAHispano/Applio) 1.x installed, its voices are in the same list, and you can make them higher or lower. A Windows voice reads the title and Applio changes it, without opening its window, without the internet and without writing in its folder. The first time can take a minute; after that the next title is made ready before you pull the cord, and the ones already said are kept (up to 200 MB). Applio closes on its own after a few minutes without use, when a game starts and when Playnite closes. If it is not found, choose **Use Applio voices…** in the list.
 
 ### Look and feel
 

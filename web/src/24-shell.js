@@ -144,30 +144,49 @@ shSetCord();
 /* ---------- the voice ----------
    Inside Playnite the extension speaks with the voices installed in Windows (Loquendo's too, if there are any) and hands
    over the sound, so it obeys the shelf's volume and the light in the mouth can follow it (Voice.cs). Without that, the
-   browser's own voices are used. */
-const VOICE = { host: null, wait: new Map(), n: 0, src: null, an: null, buf: null, utter: null, level: 0 };
+   browser's own voices are used. If the player has Applio, its voices can be chosen too (Applio.cs). */
+const VOICE = { host: null, wait: new Map(), n: 0, src: null, an: null, buf: null, utter: null, level: 0, applio: null, busy: 0, warm: false, bad: false };
 const webVoices = () => { try { return window.speechSynthesis ? speechSynthesis.getVoices() : []; } catch (e) { return []; } };
-/* { id, name, lang, loq: Loquendo's, def: the one chosen in Windows, web: only the page can use it }
+/* { id, name, lang, loq: Loquendo's, def: the one chosen in Windows, web: only the page can use it, applio: made by Applio }
    Playnite is a 32-bit program and does not see every voice there is: the ones only the page finds go after its own */
 function voiceList() {
-  const host = VOICE.host || [], had = new Set(host.map(voiceName));
-  return host.concat(webVoices().filter(v => v.localService !== false).map(v => ({ id: v.name, name: v.name, lang: v.lang, loq: /loquendo/i.test(v.name), def: !host.length && v.default, web: true })).filter(v => !had.has(voiceName(v))));
+  const all = VOICE.host || [], host = all.filter(v => !v.applio), had = new Set(host.map(voiceName));
+  return host.concat(webVoices().filter(v => v.localService !== false).map(v => ({ id: v.name, name: v.name, lang: v.lang, loq: /loquendo/i.test(v.name), def: !host.length && v.default, web: true })).filter(v => !had.has(voiceName(v))), all.filter(v => v.applio));
 }
-/* the one to speak with: yours; if not, one of Loquendo's; if not, the one Windows uses */
-function voicePick() { const L = voiceList(), lang = v => (v.lang || '').slice(0, 2).toLowerCase() === LANG; return L.find(v => v.id === prefs.shVoice) || L.find(v => v.loq && lang(v)) || L.find(v => v.loq) || L.find(v => v.def) || L.find(lang) || L[0] || null; }
-function voiceName(v) { const l = (v.lang || '').slice(0, 2).toLowerCase(); let tongue = ''; try { tongue = new Intl.DisplayNames([LANG], { type: 'language' }).of(l); } catch (e) { tongue = l; } return v.name.replace(/^Microsoft\s+/, '').replace(/\s+Desktop$/, '').replace(/\s+-\s+.*$/, '') + (tongue ? ' · ' + tongue : ''); }
-function setVoices(m) { VOICE.host = (m.list || []).map(v => ({ id: v.name, name: v.name, lang: v.lang, loq: !!v.loq, def: !!v.def })); if (mode === 'roulette' && rlKind() === 'shell') rlRenderPanel(); }
-function voiceAnswer(m) { const f = VOICE.wait.get(m.id); if (f) { VOICE.wait.delete(m.id); f(m.wav || null); } }
+/* the one to speak with: yours; if not, one of Loquendo's; if not, the one Windows uses. Applio's only if chosen, and never when "plain" */
+function voicePick(plain) { const all = voiceList(), mine = all.find(v => v.id === prefs.shVoice); if (mine && !(plain && mine.applio)) return mine; const L = all.filter(v => !v.applio), lang = v => (v.lang || '').slice(0, 2).toLowerCase() === LANG; return L.find(v => v.loq && lang(v)) || L.find(v => v.loq) || L.find(v => v.def) || L.find(lang) || L[0] || null; }
+function voiceName(v) { if (v.applio) return v.name; const l = (v.lang || '').slice(0, 2).toLowerCase(); let tongue = ''; try { tongue = new Intl.DisplayNames([LANG], { type: 'language' }).of(l); } catch (e) { tongue = l; } return v.name.replace(/^Microsoft\s+/, '').replace(/\s+Desktop$/, '').replace(/\s+-\s+.*$/, '') + (tongue ? ' · ' + tongue : ''); }
+function setVoices(m) {
+  VOICE.host = (m.list || []).map(v => ({ id: v.id || v.name, name: v.name, lang: v.lang, loq: !!v.loq, def: !!v.def, applio: !!v.id }));
+  if (VOICE.applio === false && m.applio) toast(T(VOICE.host.some(v => v.applio) ? 'Applio encontrado: sus voces ya están en la lista' : 'Applio encontrado, pero todavía no tiene ninguna voz'));
+  VOICE.applio = !!m.applio; if (mode === 'roulette' && rlKind() === 'shell') rlRenderPanel();
+}
+function voiceAnswer(m) { const f = VOICE.wait.get(m.id); if (f) { VOICE.wait.delete(m.id); f(m.wav || null, !!m.failed); } }
 /* how a title is said: without marks, and with II, IV or XIII as numbers */
 const ROMAN = { II: 2, III: 3, IV: 4, VI: 6, VII: 7, VIII: 8, IX: 9, XI: 11, XII: 12, XIII: 13, XIV: 14, XV: 15, XVI: 16 };
 function sayable(t) { return String(t).replace(/[™®©]/g, '').replace(/[_|~*]+/g, ' ').replace(/(^|[\s:(-])(X?(?:VI{0,3}|IV|IX|I{2,3})|XI)(?=$|[\s:),.-])/g, (all, a, n) => a + (ROMAN[n] || n)).replace(/\s+/g, ' ').trim(); }
+/* the sound of a WAV as it arrives, ready to play */
+async function voiceBuf(wav, raw) {
+  if (!wav || !sfx.ok()) return null;
+  try { const bin = atob(wav), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); const buf = await sfx.ctx.decodeAudioData(u.buffer); return buf.duration > .05 ? { buf, raw } : null; } catch (e) { console.warn('voice', e); return null; }
+}
+/* one of Applio's, which takes its time (a minute the very first time); answers with the WAV, or null */
+const voiceTone = v => v && v.applio ? clamp(Math.round((prefs.shTone || {})[v.id] || 0), -12, 12) : 0;
+function applioSay(text, v) {
+  VOICE.busy++; shNote(); const id = 'v' + (++VOICE.n);
+  return new Promise(res => {
+    const late = setTimeout(() => voiceAnswer({ id }), 170000);
+    VOICE.wait.set(id, (wav, failed) => { clearTimeout(late); VOICE.busy--; if (wav) VOICE.warm = true; VOICE.bad = failed; shNote(); res(wav); });
+    LIB.send('speak', { id, name: v.id, data: text, tone: voiceTone(v) });
+  });
+}
 /* gets a sentence ready; answers with something to play, or null when nobody can say it */
 async function voiceMake(text) {
   if (!sfx.on || !text) return null;
-  const v = voicePick();
+  const v = voicePick(true);
   if (v && !v.web) {
     const id = 'v' + (++VOICE.n), wav = await new Promise(res => { VOICE.wait.set(id, res); setTimeout(() => voiceAnswer({ id }), 6000); LIB.send('speak', { id, name: v.id, data: text }); });
-    if (wav && sfx.ok()) try { const bin = atob(wav), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); const buf = await sfx.ctx.decodeAudioData(u.buffer); if (buf.duration > .05) return { buf, raw: v.loq }; } catch (e) { console.warn('voice', e); }
+    const s = await voiceBuf(wav, v.loq); if (s) return s;
   }
   const L = webVoices(); if (!L.length) return null;
   const w = L.find(q => v && q.name === v.id) || L.find(q => q.lang.slice(0, 2).toLowerCase() === LANG) || L[0], ut = new SpeechSynthesisUtterance(text); ut.voice = w; ut.lang = w.lang; ut.rate = v && v.loq ? 1 : .92; ut.volume = clamp(prefs.vol / 100, 0, 1); return { ut };
@@ -179,7 +198,7 @@ function voicePlay(v) {
     let over = false; const end = () => { if (over) return; over = true; clearTimeout(limit); VOICE.level = 0; VOICE.end = null; res(); };
     const limit = setTimeout(end, v.buf ? v.buf.duration * 1000 + 1500 : 15000); VOICE.end = end;
     if (v.buf) {
-      /* as it would come out of a small loudspeaker in a shell; one of Loquendo's, untouched: only the volume */
+      /* as it would come out of a small loudspeaker in a shell; one of Loquendo's or Applio's, untouched: only the volume */
       const c = sfx.ctx, s = c.createBufferSource(), hp = c.createBiquadFilter(), pk = c.createBiquadFilter(), g = c.createGain(), wet = c.createGain(), an = c.createAnalyser();
       s.buffer = v.buf; hp.type = 'highpass'; hp.frequency.value = 190; pk.type = 'peaking'; pk.frequency.value = 1500; pk.Q.value = .8; pk.gain.value = 4; g.gain.value = 1.15; wet.gain.value = .16; an.fftSize = 512;
       if (v.raw) { g.gain.value = 1; s.connect(g); g.connect(sfx.out); } else { s.connect(hp); hp.connect(pk); pk.connect(g); g.connect(sfx.master); g.connect(wet); wet.connect(sfx.rev); }
@@ -212,15 +231,37 @@ const shSea = {
 };
 /* moves the cord from where it is to u; false if something else took over meanwhile */
 async function shMove(u, sec, ease, turn) { const a = SHL.pull; await tween(sec, k => { if (SHL.turn === turn) SHL.pull = lerp(a, u, k); }, ease); return SHL.turn === turn; }
+/* one of Applio's voices takes a few seconds, so the next game is picked beforehand and its title gets ready before you pull.
+   If what there is to pick from changes and it is no longer there, another one is picked */
+const shKey = v => v.id + '|' + voiceTone(v);
+function shReady(ms = 500) {
+  clearTimeout(SHL.readyT);
+  SHL.readyT = setTimeout(() => {
+    const v = voicePick(); if (mode !== 'roulette' || rlKind() !== 'shell' || RL.spinning || !sfx.on || !v || !v.applio) return;
+    const pool = rlPool(), n = SHL.next; if (n && n.key === shKey(v) && pool.some(g => g.id === n.g.id)) return;
+    const L = pool.length > 1 && RL.result ? pool.filter(g => g.id !== RL.result.id) : pool; if (!L.length) { SHL.next = null; return; }
+    const g = L[Math.floor(Math.random() * L.length)]; const next = SHL.next = { g, key: shKey(v) };
+    /* nothing came (a game has started, Applio failed): another one next time */
+    next.wav = applioSay(sayable(g.t), v).then(w => { if (!w && SHL.next === next) SHL.next = null; return w; });
+  }, ms);
+}
+/* the title in Applio's voice; if it is not ready in time, one of Windows says it */
+async function shSay(text, v, wav) {
+  if (!sfx.on) return null;
+  const got = await Promise.race([wav || applioSay(text, v), waitReal(20).then(() => 'late')]), s = got === 'late' ? null : await voiceBuf(got, true); if (s) return s;
+  if (got === 'late') toast(T('Applio aún está preparando la voz. Este título lo dice una de Windows.'), 4500);
+  return voiceMake(text);
+}
 async function shAsk() {
   if (mode !== 'roulette' || RL.spinning) return;
   const turn = ++SHL.turn, pool = rlPool(), on = () => SHL.turn === turn && mode === 'roulette'; SHL.hand = false; sfx.init();
   if (!pool.length) { toast(T('No hay ningún juego entre los que elegir')); shMove(0, .5, easeIO, turn); return; }
-  const g = pool[Math.floor(Math.random() * pool.length)];
+  const who = voicePick(), ap = who && who.applio, n = ap && SHL.next && SHL.next.key === shKey(who) && pool.some(q => q.id === SHL.next.g.id) ? SHL.next : null; SHL.next = null;
+  const g = n ? pool.find(q => q.id === n.g.id) : pool[Math.floor(Math.random() * pool.length)];
   rlClearResult(); RL.spinning = true; RL.won = g; rlRenderPanel(); renderPrompts();
   if (LIB.prefetch && g.real) LIB.prefetch(g);
   /* the voice gets ready while the cord goes out and back */
-  const voice = voiceMake(sayable(g.t)).catch(() => null);
+  const voice = (ap ? shSay(sayable(g.t), who, n && n.wav) : voiceMake(sayable(g.t))).catch(() => null);
   if (SHL.pull < .97) { rlAudio.hit(.16, 190, .12); if (!await shMove(1, .5 * (1 - SHL.pull * .6), easeOut, turn)) return; await waitReal(.12); if (!on()) return; }
   rlAudio.clack(.22); SHL.think = true; shSea.start();
   const back = shMove(0, 1.35, easeIO, turn).then(ok => { if (ok) { SHL.swingV = 2.4; rlAudio.hit(.12, 320, .07); } });
@@ -230,12 +271,21 @@ async function shAsk() {
   if (!on()) return;
   RL.spinning = false; RL.result = g; rlAudio.ding(.4); rlRenderPanel(); rlRenderResult(); renderPrompts();
 }
-function shStop() { SHL.turn++; SHL.hand = SHL.think = false; SHL.pull = 0; shSea.stop(); voiceStop(); }
+function shStop() { clearTimeout(SHL.tryT); SHL.turn++; SHL.hand = SHL.think = false; SHL.pull = 0; shSea.stop(); voiceStop(); }
 /* by hand: the knob follows the mouse; let go far enough and it asks, otherwise it slips back */
 function shGrab() { if (mode !== 'roulette' || rlKind() !== 'shell' || RL.spinning) return false; const h = hit([SHL.grab]); if (!h) return false; SHL.turn++; SHL.hand = true; SHL.y0 = pointer.cy - SHL.pull * innerHeight * .2; return true; }
 function shDrag() { if (!SHL.hand) return; SHL.pull = clamp((pointer.cy - SHL.y0) / (innerHeight * .2), 0, 1); }
 function shLetGo(moved) { if (!SHL.hand) return; SHL.hand = false; if (moved > 10 && SHL.pull > .55) shAsk(); else { const turn = ++SHL.turn; shMove(0, .35, easeIO, turn).then(ok => { if (ok && moved > 10) SHL.swingV = 1.6; }); } }
-async function shTry() { if (RL.spinning) return; sfx.init(); const v = voicePick(), t = v && /^es/i.test(v.lang || '') ? 'Tira del cordón y te digo un juego.' : 'Pull the cord and I will name a game.', turn = ++SHL.turn, s = await voiceMake(t); if (SHL.turn !== turn || mode !== 'roulette' || RL.spinning) return; if (s) voicePlay(s); else toast(T(sfx.on ? 'No hay ninguna voz instalada en Windows' : 'El sonido está quitado en los ajustes')); }
+async function shTry() {
+  clearTimeout(SHL.tryT); if (RL.spinning) return; sfx.init(); const v = voicePick(), t = v && /^es/i.test(v.lang || '') ? 'Tira del cordón y te digo un juego.' : 'Pull the cord and I will name a game.', turn = ++SHL.turn, s = await (v && v.applio && sfx.on ? applioSay(t, v).then(w => voiceBuf(w, true)) : voiceMake(t));
+  if (SHL.turn !== turn || mode !== 'roulette' || RL.spinning) return; if (s) voicePlay(s); else toast(T(!sfx.on ? 'El sonido está quitado en los ajustes' : v && v.applio ? 'Applio no ha podido preparar la voz' : 'No hay ninguna voz instalada en Windows'));
+}
+/* higher or lower, for one of Applio's; when you stop pressing, it lets you hear it */
+function shTone(d) {
+  const v = voicePick(); if (!v || !v.applio || RL.spinning) return; const n = clamp(voiceTone(v) + d, -12, 12); prefs.shTone = Object.assign({}, prefs.shTone, { [v.id]: n }); savePrefs();
+  const el = $('#shToneN'); if (el) el.textContent = shToneText(n); clearTimeout(SHL.tryT); SHL.tryT = setTimeout(shTry, 800); shReady(1500);
+}
+const shToneText = n => n > 0 ? '+' + n : n < 0 ? '−' + -n : '0';
 
 function updateShell(dt, now) {
   const here = mode === 'roulette' && rlKind() === 'shell';
@@ -265,9 +315,19 @@ function rlSetKind(k) {
 function voiceAsk() { if (!VOICE.asked) { VOICE.asked = true; LIB.send('voices'); try { if (window.speechSynthesis) speechSynthesis.addEventListener('voiceschanged', () => { if (mode === 'roulette' && rlKind() === 'shell' && !(VOICE.host && VOICE.host.length)) rlRenderPanel(); }); } catch (e) { } } }
 /* the part of the panel that is only the shell's: which voice speaks */
 function shPanel(off) {
-  const L = voiceList(), v = voicePick(), own = L.some(q => q.id === prefs.shVoice);
+  const L = voiceList(), v = voicePick(), own = L.some(q => q.id === prefs.shVoice), opt = q => `<option value="${esc(q.id)}"${own && q.id === v.id ? ' selected' : ''}>${esc(voiceName(q))}</option>`, ap = L.filter(q => q.applio);
   if (!L.length) return `<p class="rl-count">${T('No hay ninguna voz instalada en Windows')}</p>`;
+  shReady();
   const auto = own ? null : v;
-  return `<div class="rl-voice"><label for="shVoice">${T('Voz')}</label><select id="shVoice"${off}><option value="">${T('Automática')}${auto ? ' (' + esc(voiceName(auto).split(' · ')[0]) + ')' : ''}</option>${L.map(q => `<option value="${esc(q.id)}"${own && q.id === v.id ? ' selected' : ''}>${esc(voiceName(q))}</option>`).join('')}</select><button type="button" data-rl="try"${off}>${T('Probar')}</button></div>
-    <p class="rl-count">${T(sfx.on ? 'Son las voces instaladas en Windows. Si tienes las de Loquendo, salen aquí.' : 'Con el sonido quitado, el juego solo sale escrito.')}</p>`;
+  return `<div class="rl-voice"><label for="shVoice">${T('Voz')}</label><select id="shVoice"${off}><option value="">${T('Automática')}${auto ? ' (' + esc(voiceName(auto).split(' · ')[0]) + ')' : ''}</option>${L.filter(q => !q.applio).map(opt).join('')}${ap.length ? `<optgroup label="Applio">${ap.map(opt).join('')}</optgroup>` : VOICE.applio === false ? `<option value="__applio">${T('Usar voces de Applio…')}</option>` : ''}</select><button type="button" data-rl="try"${off}>${T('Probar')}</button></div>
+    ${v.applio ? `<div class="rl-tone"><span>${T('Tono')}</span><button type="button" data-rl="down" aria-label="${T('Más grave')}" title="${T('Más grave')}"${off}>−</button><b id="shToneN">${shToneText(voiceTone(v))}</b><button type="button" data-rl="up" aria-label="${T('Más agudo')}" title="${T('Más agudo')}"${off}>+</button></div>` : ''}
+    <p class="rl-count" id="shNote">${shNoteText(v)}</p>`;
 }
+/* the line under the voice; with one of Applio's, how it is going */
+function shNoteText(v) {
+  if (!sfx.on) return T('Con el sonido quitado, el juego solo sale escrito.');
+  if (!v || !v.applio) return T('Son las voces instaladas en Windows. Si tienes las de Loquendo, salen aquí.');
+  if (VOICE.busy) return T(VOICE.warm ? 'Applio está preparando el siguiente título…' : 'Applio está preparando la voz. La primera vez puede tardar un minuto.');
+  return T(VOICE.bad ? 'Applio no ha podido preparar la voz. Mientras tanto habla una de Windows.' : 'Esta voz la pone tu Applio, sin salir de este ordenador.');
+}
+function shNote() { const el = $('#shNote'); if (el) el.textContent = shNoteText(voicePick()); }

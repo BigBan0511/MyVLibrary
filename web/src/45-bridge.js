@@ -540,8 +540,15 @@ const MOCKHOST = {
     if (m.type === 'ndScrobble') console.log('[mock] scrobble', m.id);
     if (m.type === 'setFit') { const r = this.lib.find(q => q.id === m.id); if (!r) return; r.scanFit = Object.assign({}, r.scanFit); if (m.data) r.scanFit[m.kind] = JSON.parse(m.data); else delete r.scanFit[m.kind]; this.post({ type: 'games', games: [r] }); return; }
     if (m.type === 'lb') { this.lb(m); return; }
-    if (m.type === 'voices') { const list = new URLSearchParams(location.search).get('voices'); if (list === 'none') this.post({ type: 'voices', list: [] }); else if (list !== 'mute') this.post({ type: 'voices', list: [{ name: 'Microsoft Helena Desktop', lang: 'es-ES', def: true }, { name: 'Microsoft Zira Desktop', lang: 'en-US' }].concat(list === 'loq' ? [{ name: 'Loquendo Prueba', lang: 'es-ES', loq: true }] : []) }); return; }
-    if (m.type === 'speak') { this.said = (this.said || []).concat([[m.name, m.data]]); this.post({ type: 'spoken', id: m.id, wav: this.hum(m.data) }); return; }
+    if (m.type === 'voices') { const list = new URLSearchParams(location.search).get('voices'); if (list === 'none') this.post({ type: 'voices', list: [] }); else if (list !== 'mute') this.post({ type: 'voices', list: [{ name: 'Microsoft Helena Desktop', lang: 'es-ES', def: true }, { name: 'Microsoft Zira Desktop', lang: 'en-US' }].concat(list === 'loq' ? [{ name: 'Loquendo Prueba', lang: 'es-ES', loq: true }] : []).concat(list === 'applio' || this.gotApplio ? [{ id: 'applio:Prueba/Prueba.pth', name: 'Prueba', lang: 'es-ES' }, { id: 'applio:Otra/Otra.pth', name: 'Otra voz', lang: 'es-ES' }] : []), applio: list === 'applio' || !!this.gotApplio }); return; }
+    if (m.type === 'applio') { this.gotApplio = true; this.receive({ type: 'voices' }); return; }
+    if (m.type === 'speak') {
+      this.said = (this.said || []).concat([[m.name, m.data, m.tone]]); const out = { type: 'spoken', id: m.id, wav: this.hum(m.data) };
+      if (!/^applio:/.test(m.name)) { this.post(out); return; }
+      /* Applio takes one at a time, and longer the first one; ?applio=slow: far longer; ?applio=bad: it cannot */
+      const how = new URLSearchParams(location.search).get('applio'), ms = this.apT ? 700 : how === 'slow' ? 26000 : 2500; this.apT = Math.max(this.apT || 0, Date.now()) + ms;
+      setTimeout(() => this.post(how === 'bad' ? { type: 'spoken', id: m.id, wav: null, failed: true } : out), this.apT - Date.now()); return;
+    }
     if (m.type === 'banners') { const L = this.plats.filter(p => !/Dreamcast/.test(p)); this.post(m.act === 'pick' ? { type: 'banners', dir: 'D:\\Banners', have: L.length, missing: ['Sega Dreamcast'], map: Object.fromEntries(L.map(p => [p, 'mock:banner:' + p])) } : { type: 'banners', dir: '' }); return; }
     if (m.type === 'setArt') { const r = this.lib.find(q => q.id === m.id); if (!r) return; r.scans = Object.assign({}, r.scans); if (m.data) r.scans[m.kind] = m.data; else delete r.scans[m.kind]; if (r.scanFit && r.scanFit[m.kind]) { r.scanFit = Object.assign({}, r.scanFit); delete r.scanFit[m.kind]; } this.post({ type: 'games', games: [r] }); return; }
     if (m.type === 'game') {

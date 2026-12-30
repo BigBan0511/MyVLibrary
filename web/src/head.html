@@ -92,7 +92,11 @@ button,select,input,textarea{font:inherit;color:inherit}
 .rl-kind button:disabled{cursor:default}
 .rl-voice{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;font-size:13px;font-weight:600;border-top:1px solid var(--panel-line);padding-top:12px}
 .rl-voice button{height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--panel-line);background:rgba(255,255,255,.06);color:var(--ink);font:600 13px var(--f-body);cursor:pointer}
-.rl-voice+.rl-count{margin-top:-4px}
+.rl-voice~.rl-count{margin-top:-4px}
+.rl-tone{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
+.rl-tone span{margin-right:auto}
+.rl-tone b{min-width:28px;text-align:center;font-variant-numeric:tabular-nums}
+.rl-tone button{width:34px;height:34px;border-radius:8px;border:1px solid var(--panel-line);background:rgba(255,255,255,.06);color:var(--ink);font:700 16px var(--f-body);cursor:pointer}
 .rl-head{display:grid;gap:2px}
 .rl-head b{font:800 26px var(--f-display);letter-spacing:.02em;text-transform:uppercase;color:var(--amber)}
 .rl-head span{font-size:13px;color:var(--ink-dim)}

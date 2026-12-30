@@ -18,6 +18,8 @@ namespace MyVLibrary
     {
         public class Item
         {
+            /* only for one of Applio's; the Windows ones go by their name */
+            public string id { get; set; }
             public string name { get; set; }
             public string lang { get; set; }
             public bool loq { get; set; }
@@ -92,10 +94,57 @@ namespace MyVLibrary
             var list = new List<Voice.Item>();
             try { list = await Voice.List().ConfigureAwait(false); }
             catch (Exception e) { logger.Warn(e, "MyVLibrary: no se han podido leer las voces de Windows"); }
-            OnUi(() => host.Post(new Dictionary<string, object> { ["type"] = "voices", ["list"] = list }));
+            var applio = false;
+            try
+            {
+                var root = Applio.Find(plugin.Settings.ApplioFolder);
+                applio = root != null;
+                if (applio)
+                {
+                    var lang = NewVoice.Reader()?.Lang ?? list.FirstOrDefault(v => v.def)?.lang ?? "";
+                    list.AddRange(Applio.Models(root).Select(v => new Voice.Item { id = v.Id, name = v.Name, lang = lang }));
+                }
+            }
+            catch (Exception e) { logger.Warn(e, "MyVLibrary: no se han podido leer las voces de Applio"); }
+            OnUi(() => host.Post(new Dictionary<string, object> { ["type"] = "voices", ["list"] = list, ["applio"] = applio }));
         });
 
-        /// <summary>id: which question this answers; name: the voice; data: what to say.</summary>
+        /// <summary>The player shows where Applio is, when it has not been found on its own.</summary>
+        private void ApplioAction(ShelfHost host, PageMessage m)
+        {
+            if (m.act != "pick") return;
+            string dir;
+            try { dir = api.Dialogs.SelectFolder(); }
+            catch (Exception e)
+            {
+                logger.Warn(e, "MyVLibrary: no se ha podido abrir el diálogo de la carpeta");
+                Notice(host, Loc.S("No se ha podido abrir la ventana para elegir la carpeta.", "Could not open the window to choose the folder."));
+                return;
+            }
+
+            if (string.IsNullOrEmpty(dir)) return;
+            var root = Applio.IsRoot(dir) ? dir : Applio.IsRoot(Path.Combine(dir, "Applio")) ? Path.Combine(dir, "Applio") : null;
+            if (root == null)
+            {
+                Notice(host, Loc.S("En esa carpeta no está Applio, o aún no has terminado de instalarlo (ábrelo una vez).", "Applio is not in that folder, or its installation is not finished (open it once)."));
+                return;
+            }
+
+            plugin.Settings.ApplioFolder = root;
+            plugin.SavePluginSettings(plugin.Settings);
+            SendVoices(host);
+        }
+
+        private byte[] SayWithApplio(string id, string text, int tone)
+        {
+            var root = Applio.Find(plugin.Settings.ApplioFolder);
+            var model = Applio.Models(root).FirstOrDefault(v => v.Id == id);
+            if (model == null) return null;
+            var own = Path.Combine(plugin.GetPluginUserDataPath(), "cache", "applio");
+            return Applio.Say(root, own, model, text, Math.Max(-24, Math.Min(24, tone))).GetAwaiter().GetResult();
+        }
+
+        /// <summary>id: which question this answers; name: the voice; data: what to say; tone: for one of Applio's, how much higher or lower.</summary>
         private void Speak(ShelfHost host, PageMessage m)
         {
             var text = (m.data ?? "").Trim();
@@ -103,9 +152,12 @@ namespace MyVLibrary
             Task.Run(async () =>
             {
                 byte[] wav = null;
-                try { if (text.Length > 0) wav = await Voice.Say(text, m.name).ConfigureAwait(false); }
-                catch (Exception e) { logger.Warn(e, "MyVLibrary: la voz de Windows no ha podido hablar"); }
-                OnUi(() => host.Post(new Dictionary<string, object> { ["type"] = "spoken", ["id"] = m.id, ["wav"] = wav == null ? null : Convert.ToBase64String(wav) }));
+                var failed = false;
+                var applio = m.name != null && m.name.StartsWith(Applio.Prefix, StringComparison.Ordinal);
+                try { if (text.Length > 0) wav = applio ? SayWithApplio(m.name, text, m.tone ?? 0) : await Voice.Say(text, m.name).ConfigureAwait(false); }
+                catch (OperationCanceledException) { /* a game has started, or Playnite is closing */ }
+                catch (Exception e) { failed = true; logger.Warn(e, applio ? "MyVLibrary: la voz de Applio no ha podido hablar" : "MyVLibrary: la voz de Windows no ha podido hablar"); }
+                OnUi(() => host.Post(new Dictionary<string, object> { ["type"] = "spoken", ["id"] = m.id, ["wav"] = wav == null ? null : Convert.ToBase64String(wav), ["failed"] = failed }));
             });
         }
     }

@@ -80,6 +80,7 @@ Cada sistema tiene su sitio. Los juegos de PC están en una balda sobre una mesa
 
 - **La caracola parlante.** Al lado de la ruleta hay otra mesa con un nautilo sobre un pie de latón. Se cambia con **Ruleta | Caracola** en el panel (Q / E, LB / RB). Tira del cordón, con el ratón o con Intro, y una voz de ordenador te dice a qué jugar. Elige entre los mismos juegos que la rueda, sin el límite de 37.
 - **Su voz.** Habla con las voces instaladas en Windows, sin enviar nada por internet. Si tienes alguna de Loquendo, usa esa, tal cual suena; en el panel puedes elegir otra. La extensión no trae ninguna voz.
+- **Las voces de tu Applio (opcional).** Si tienes [Applio](https://github.com/IAHispano/Applio) 1.x instalado, sus voces salen en la misma lista, y puedes subirles o bajarles el tono. Una voz de Windows lee el título y Applio la cambia, sin abrir su ventana, sin internet y sin escribir en su carpeta. La primera vez puede tardar un minuto; después, el siguiente título se prepara antes de tirar del cordón, y los ya dichos se guardan (hasta 200 MB). Applio se cierra solo a los pocos minutos sin usarlo, al empezar un juego y al salir de Playnite. Si no lo encuentra, elige **Usar voces de Applio…** en la lista.
 
 ### Aspecto
 
