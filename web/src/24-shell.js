@@ -147,10 +147,11 @@ shSetCord();
    browser's own voices are used. */
 const VOICE = { host: null, wait: new Map(), n: 0, src: null, an: null, buf: null, utter: null, level: 0 };
 const webVoices = () => { try { return window.speechSynthesis ? speechSynthesis.getVoices() : []; } catch (e) { return []; } };
-/* { id, name, lang, loq: Loquendo's, def: the one chosen in Windows } */
+/* { id, name, lang, loq: Loquendo's, def: the one chosen in Windows, web: only the page can use it }
+   Playnite is a 32-bit program and does not see every voice there is: the ones only the page finds go after its own */
 function voiceList() {
-  if (VOICE.host && VOICE.host.length) return VOICE.host;
-  return webVoices().filter(v => v.localService !== false).map(v => ({ id: v.name, name: v.name, lang: v.lang, loq: /loquendo/i.test(v.name), def: v.default, web: true }));
+  const host = VOICE.host || [], had = new Set(host.map(voiceName));
+  return host.concat(webVoices().filter(v => v.localService !== false).map(v => ({ id: v.name, name: v.name, lang: v.lang, loq: /loquendo/i.test(v.name), def: !host.length && v.default, web: true })).filter(v => !had.has(voiceName(v))));
 }
 /* the one to speak with: yours; if not, one of Loquendo's; if not, the one Windows uses */
 function voicePick() { const L = voiceList(), lang = v => (v.lang || '').slice(0, 2).toLowerCase() === LANG; return L.find(v => v.id === prefs.shVoice) || L.find(v => v.loq && lang(v)) || L.find(v => v.loq) || L.find(v => v.def) || L.find(lang) || L[0] || null; }
@@ -164,24 +165,25 @@ function sayable(t) { return String(t).replace(/[™®©]/g, '').replace(/[_|~*]
 async function voiceMake(text) {
   if (!sfx.on || !text) return null;
   const v = voicePick();
-  if (VOICE.host && VOICE.host.length && v) {
+  if (v && !v.web) {
     const id = 'v' + (++VOICE.n), wav = await new Promise(res => { VOICE.wait.set(id, res); setTimeout(() => voiceAnswer({ id }), 6000); LIB.send('speak', { id, name: v.id, data: text }); });
-    if (wav && sfx.ok()) try { const bin = atob(wav), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); const buf = await sfx.ctx.decodeAudioData(u.buffer); if (buf.duration > .05) return { buf }; } catch (e) { console.warn('voice', e); }
+    if (wav && sfx.ok()) try { const bin = atob(wav), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); const buf = await sfx.ctx.decodeAudioData(u.buffer); if (buf.duration > .05) return { buf, raw: v.loq }; } catch (e) { console.warn('voice', e); }
   }
   const L = webVoices(); if (!L.length) return null;
-  const w = L.find(q => v && q.name === v.id) || L.find(q => q.lang.slice(0, 2).toLowerCase() === LANG) || L[0], ut = new SpeechSynthesisUtterance(text); ut.voice = w; ut.lang = w.lang; ut.rate = .92; ut.volume = clamp(prefs.vol / 100, 0, 1); return { ut };
+  const w = L.find(q => v && q.name === v.id) || L.find(q => q.lang.slice(0, 2).toLowerCase() === LANG) || L[0], ut = new SpeechSynthesisUtterance(text); ut.voice = w; ut.lang = w.lang; ut.rate = v && v.loq ? 1 : .92; ut.volume = clamp(prefs.vol / 100, 0, 1); return { ut };
 }
 /* says it; done when it has finished (or been stopped) */
 function voicePlay(v) {
-  voiceStop();
+  voiceStop(); VOICE.raw = !!v.raw;
   return new Promise(res => {
     let over = false; const end = () => { if (over) return; over = true; clearTimeout(limit); VOICE.level = 0; VOICE.end = null; res(); };
     const limit = setTimeout(end, v.buf ? v.buf.duration * 1000 + 1500 : 15000); VOICE.end = end;
     if (v.buf) {
-      /* as it would come out of a small loudspeaker in a shell */
+      /* as it would come out of a small loudspeaker in a shell; one of Loquendo's, untouched: only the volume */
       const c = sfx.ctx, s = c.createBufferSource(), hp = c.createBiquadFilter(), pk = c.createBiquadFilter(), g = c.createGain(), wet = c.createGain(), an = c.createAnalyser();
       s.buffer = v.buf; hp.type = 'highpass'; hp.frequency.value = 190; pk.type = 'peaking'; pk.frequency.value = 1500; pk.Q.value = .8; pk.gain.value = 4; g.gain.value = 1.15; wet.gain.value = .16; an.fftSize = 512;
-      s.connect(hp); hp.connect(pk); pk.connect(g); g.connect(sfx.master); g.connect(wet); wet.connect(sfx.rev); g.connect(an);
+      if (v.raw) { g.gain.value = 1; s.connect(g); g.connect(sfx.out); } else { s.connect(hp); hp.connect(pk); pk.connect(g); g.connect(sfx.master); g.connect(wet); wet.connect(sfx.rev); }
+      g.connect(an);
       VOICE.src = s; VOICE.an = an; VOICE.buf = new Float32Array(an.fftSize); s.onended = end; s.start();
     } else { VOICE.utter = v.ut; v.ut.onend = v.ut.onerror = end; try { speechSynthesis.speak(v.ut); } catch (e) { end(); } }
   });

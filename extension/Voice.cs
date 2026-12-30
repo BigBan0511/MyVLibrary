@@ -68,7 +68,8 @@ namespace MyVLibrary
                 {
                     /* a voice that has been uninstalled since: the one Windows uses */
                     if (!string.IsNullOrEmpty(voice)) try { s.SelectVoice(voice); } catch (ArgumentException) { }
-                    s.Rate = -1;
+                    /* a little slower, to be understood; one of Loquendo's speaks as it always has */
+                    s.Rate = Loquendo(s.Voice) ? 0 : -1;
                     s.SetOutputToWaveStream(wav);
                     s.Speak(text);
                     s.SetOutputToNull();

@@ -79,7 +79,7 @@ Cada sistema tiene su sitio. Los juegos de PC están en una balda sobre una mesa
 ![La ruleta](docs/ruleta.jpg)
 
 - **La caracola parlante.** Al lado de la ruleta hay otra mesa con un nautilo sobre un pie de latón. Se cambia con **Ruleta | Caracola** en el panel (Q / E, LB / RB). Tira del cordón, con el ratón o con Intro, y una voz de ordenador te dice a qué jugar. Elige entre los mismos juegos que la rueda, sin el límite de 37.
-- **Su voz.** Habla con las voces instaladas en Windows, sin enviar nada por internet. Si tienes alguna de Loquendo, usa esa; en el panel puedes elegir otra. La extensión no trae ninguna voz.
+- **Su voz.** Habla con las voces instaladas en Windows, sin enviar nada por internet. Si tienes alguna de Loquendo, usa esa, tal cual suena; en el panel puedes elegir otra. La extensión no trae ninguna voz.
 
 ### Aspecto
 
